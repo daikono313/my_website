@@ -17,6 +17,8 @@ faq:
     a: 「問題がなかった」は確認した結果、問題が見つからなかったことです。「確認できなかった」は、権限や環境の都合で確認自体ができなかったことです。後者を前者として扱うと見落としになるため、レポートでは分けて書きます。
 ---
 
+<a href="//af.moshimo.com/af/c/click?a_id=5979133&p_id=7640&pc_id=22095&pl_id=95456" rel="nofollow" referrerpolicy="no-referrer-when-downgrade" attributionsrc><img src="//image.moshimo.com/af-img/7398/000000095456.png" width="728" height="90" style="border:none;"></a><img src="//i.moshimo.com/af/i/impression?a_id=5979133&p_id=7640&pc_id=22095&pl_id=95456" width="1" height="1" style="border:none;" loading="lazy">
+
 Web アプリのセキュリティ診断で確認する観点は、**A〜I の 9 つの区分** に分けると、重複や漏れなく確認できます。この記事では、私が push の前に毎回行っている診断の観点を区分ごとにまとめ、最後に判定の考え方を説明します。それぞれの区分で **何を確認するか** を概要レベルで扱い、具体的な確認手順は扱いません。
 
 ## 9 区分の一覧
