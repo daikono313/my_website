@@ -307,7 +307,9 @@ function mintEmbedUrl_(parentOrigin) {
     muteHttpExceptions: true,
   });
   if (res.getResponseCode() !== 200) {
-    throw new Error('埋め込み URL の発行に失敗しました: ' + res.getResponseCode() + ' ' + res.getContentText());
+    // 応答の本文は実行ログにだけ残し、ブラウザにはステータスコードだけを返す
+    console.error('generate-embed-url: ' + res.getResponseCode() + ' ' + res.getContentText());
+    throw new Error('埋め込み URL の発行に失敗しました（' + res.getResponseCode() + '）');
   }
   return JSON.parse(res.getContentText()).embed_url;
 }
