@@ -48,10 +48,10 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 - `scripts/weekly/`: Weekly Tech Note の自動生成（`sources.mjs` 情報源 / `collect.mjs` 収集 / `generate.mjs` Workers AI で生成・描画 / `auto-review.sh` 自動診断レポート）。AI には項目 ID と（照合用の）タイトルだけを返させ、リンクはスクリプトが収集した URL から差し込む。タイトルが一致しない参照は捨てる。リリースのステータス（GA / Public Preview など）と OSS の種別は AI ではなくスクリプトが原文の表記から判定する（`lib.mjs`）。Pickup は海外 3 本と国内 2 本の枠
 
 ### 守ること
-- **CSP**（`public/_headers`）: インラインのスクリプト・スタイルは使わない（`style="..."` も不可）。スクリプトは `src/client/` に置き、Astro に外部ファイルとして出力させる。例外は実行されない構造化データ（`type="application/ld+json"`）だけで、必ず `jsonLd()` を通して出力する
+- **CSP**（`public/_headers`）: インラインのスクリプト・スタイルは使わない（`style="..."` も不可）。スクリプトは `src/client/` に置き、Astro に外部ファイルとして出力させる。例外は実行されない構造化データ（`type="application/ld+json"`）だけで、必ず `jsonLd()` を通して出力する。外部の画像は `img-src` で許可したもしもアフィリエイトのバナー（`image.moshimo.com`・`i.moshimo.com`）だけ
 - クライアント JS で DOM を組み立てるときは `textContent` を使い、`innerHTML` は使わない
-- コンテンツの Markdown: `javascript:` などの危険なリンクは書かない。生の HTML は **記事（articles）だけ** 許可し、`<details>` `<kbd>` `<figure>` `<a>` `<img>`（自サイトの画像）など表示用のものに限る。`<script>` `<iframe>` `<form>` `<style>` `<svg>` など、`on〜` 属性・`style` 属性は禁止（CSP でも動かない）。AI が生成する Weekly は生の HTML を一切禁止（`scripts/security-scan.sh` が検出する）
-- 広告（アフィリエイトリンク）は ASP の URL だけを Markdown のリンクにする（もしもアフィリエイトのテキストリンクの `href`。`[商品名](https://af.moshimo.com/af/c/click?...)`）。リンクの前に「PR」ラベルが CSS で自動で付く（`src/styles/global.css` の ASP ドメイン一覧。ステマ規制対応。新しい ASP を使うときはドメインを足し、`scripts/validate-weekly.mjs` の `AD_HOSTS` にも足す。リンク確認で広告リンクにアクセスしないため）。ASP の `<img>`（計測用画像・バナー）・`<script>` は貼らない（CSP で表示されない）。Weekly の自動生成（AI）には入れさせず、人が確認時に足す。書き方は skill `seo-aio-article` の「5.1 広告」
+- コンテンツの Markdown: `javascript:` などの危険なリンクは書かない。生の HTML は **記事（articles）だけ** 許可し、`<details>` `<kbd>` `<figure>` `<a>` `<img>`（自サイトの画像と、もしものバナー広告）など表示用のものに限る。`<script>` `<iframe>` `<form>` `<style>` `<svg>` など、`on〜` 属性・`style` 属性は禁止（CSP でも動かない。もしものバナー広告のコードに付く `style="border:none;"` だけは `scripts/security-scan.sh` が例外にする）。AI が生成する Weekly は生の HTML を一切禁止（`scripts/security-scan.sh` が検出する）
+- 広告（アフィリエイトリンク）は ASP の URL だけを Markdown のリンクにする（もしもアフィリエイトのテキストリンクの `href`。`[商品名](https://af.moshimo.com/af/c/click?...)`）。リンクの前に「PR」ラベルが CSS で自動で付く（`src/styles/global.css` の ASP ドメイン一覧。ステマ規制対応。新しい ASP を使うときはドメインを足し、`scripts/validate-weekly.mjs` の `AD_HOSTS` にも足す。リンク確認で広告リンクにアクセスしないため）。バナー広告（画像）は **もしもアフィリエイトだけ・記事（articles）だけ** で、もしもが発行したコードを 1 文字も変えずに貼る（規約で広告ソースの変更・バナーの加工が禁止。大きさは `.prose img` で本文の幅に収まるだけ）。それ以外の ASP の `<img>`・`<script>` は貼らない（CSP で表示されない）。バナーを載せるとページ表示のたびに閲覧者のブラウザがもしもに接続するので、`/privacy/` の記載と合わせておく。Weekly の自動生成（AI）には入れさせず、人が確認時に足す。書き方は skill `seo-aio-article` の「5.1 広告」
 - アクセス記録に IP・UA 全文・リファラーの URL 全体・Cookie を保存しない（docs/analytics.md）
 - 問い合わせの送信先アドレスは Apps Script のスクリプトプロパティにだけ置く。リポジトリ・Worker・ページに書かない
 

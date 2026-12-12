@@ -559,3 +559,5 @@ SDK 2.x で自作するときの判断の基準をまとめます。
 - 生ログが `initialize` から始まっていたら、旧方式（2025-11-25 以前）の通信を見ている。2026-07-28 版は `initialize` を使わず、各リクエストの `_meta` にバージョンを入れる
 
 仕様の変更点は [MCP の仕様（2026-07-28 版の changelog）](https://modelcontextprotocol.io/specification/2026-07-28/changelog)に、SDK の変更点は [SDK の移行ガイド](https://py.sdk.modelcontextprotocol.io/v2/migration/)にまとまっています。
+
+<a href="//af.moshimo.com/af/c/click?a_id=5979137&p_id=5870&pc_id=16301&pl_id=75332" rel="nofollow" referrerpolicy="no-referrer-when-downgrade" attributionsrc><img src="//image.moshimo.com/af-img/1052/000000075332.png" width="1820" height="225" style="border:none;"></a><img src="//i.moshimo.com/af/i/impression?a_id=5979137&p_id=5870&pc_id=16301&pl_id=75332" width="1" height="1" style="border:none;" loading="lazy">

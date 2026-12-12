@@ -62,9 +62,13 @@ export const fmtDate = (d: Date) =>
 
 export const fmtPeriod = (start: Date, end: Date) => `${fmtDate(start)} 〜 ${fmtDate(end)}`;
 
+// 記事に貼ったもしものバナー広告（<a href="//af.moshimo.com/…"><img …></a><img …> の 1 行）は本文ではないので、
+// 検索インデックスと AI 向けの全文（llms-full.txt）から除く
+export const stripAdBanners = (md: string) => md.replace(/^<a href="\/\/af\.moshimo\.com\/[^\n]*$/gm, "");
+
 // 検索用に Markdown からおおまかに本文テキストだけを取り出す
 export const plainText = (md: string) =>
-  md
+  stripAdBanners(md)
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")

@@ -285,3 +285,10 @@ footer { padding: 40px 0 60px; border-top: 1px solid var(--border); font-family:
   background: var(--muted);
   color: var(--bg);
 }
+/* バナー広告（もしものコードをそのまま貼ったもの）は、PR ラベルを画像の上に出す。画像は .prose img の指定で本文の幅に収まる */
+.prose a[href*="af.moshimo.com/"]:has(> img)::before {
+  display: block;
+  width: fit-content;
+  margin: 0 0 6px;
+}
+.prose a[href*="af.moshimo.com/"] > img { border-radius: 0; } /* バナーの角を丸めない（広告素材を加工しない） */

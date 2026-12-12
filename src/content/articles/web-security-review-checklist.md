@@ -125,3 +125,5 @@ Web アプリのセキュリティ診断で確認する観点は、**A〜I の 9
 ## 参考書籍
 
 - [体系的に学ぶ 安全なWebアプリケーションの作り方 第2版（徳丸浩）](https://af.moshimo.com/af/c/click?a_id=5923774&p_id=54&pc_id=54&pl_id=616&url=https%3A%2F%2Fitem.rakuten.co.jp%2Frakutenkobo-ebooks%2F6f16ce442c4b3b9aba19416d6d1ab6e0%2F)（楽天 Kobo 電子書籍）: Web アプリケーションの脆弱性が生まれる原理と対策を、実際に攻撃して確かめながら学べる書籍。
+
+<a href="//af.moshimo.com/af/c/click?a_id=5979137&p_id=5870&pc_id=16301&pl_id=75332" rel="nofollow" referrerpolicy="no-referrer-when-downgrade" attributionsrc><img src="//image.moshimo.com/af-img/1052/000000075332.png" width="1820" height="225" style="border:none;"></a><img src="//i.moshimo.com/af/i/impression?a_id=5979137&p_id=5870&pc_id=16301&pl_id=75332" width="1" height="1" style="border:none;" loading="lazy">

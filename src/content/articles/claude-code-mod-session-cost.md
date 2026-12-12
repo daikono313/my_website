@@ -247,3 +247,5 @@ claude plugin validate ~/.claude/dev-mods/session-cost
 - Claude Code の mod は、`ui.render` で入力欄の上の帯（`AbovePrompt`）に任意の表示を足せる
 - セッションのコストは `session.measure` イベントで、応答のたびに受け取れる
 - モデルの確認は `turn.start` で行うと、料金がかかる前に警告できる
+
+<a href="//af.moshimo.com/af/c/click?a_id=5979137&p_id=5870&pc_id=16301&pl_id=75332" rel="nofollow" referrerpolicy="no-referrer-when-downgrade" attributionsrc><img src="//image.moshimo.com/af-img/1052/000000075332.png" width="1820" height="225" style="border:none;"></a><img src="//i.moshimo.com/af/i/impression?a_id=5979137&p_id=5870&pc_id=16301&pl_id=75332" width="1" height="1" style="border:none;" loading="lazy">
