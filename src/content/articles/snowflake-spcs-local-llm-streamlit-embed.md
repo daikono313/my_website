@@ -19,6 +19,8 @@ faq:
     a: 小さなモデルなら動きます。Qwen2.5-Coder 0.5B Instruct の Q4_K_M（491 MB）を CPU_X64_S（3 vCPU・13 GiB）1 台で動かし、入力 約 1,150 トークン・出力 約 250 トークンの依頼が、同時 1 件で 8.3 秒、同時 4 件で平均 28.7 秒でした。
 ---
 
+<a href="//af.moshimo.com/af/c/click?a_id=5979133&p_id=7640&pc_id=22095&pl_id=95456" rel="nofollow" referrerpolicy="no-referrer-when-downgrade" attributionsrc><img src="//image.moshimo.com/af-img/7398/000000095456.png" width="728" height="90" style="border:none;"></a><img src="//i.moshimo.com/af/i/impression?a_id=5979133&p_id=7640&pc_id=22095&pl_id=95456" width="1" height="1" style="border:none;" loading="lazy">
+
 Snowflake の中だけで小さな LLM を動かし、Snowflake ユーザーを 1 人も発行せずに、社内の人にその LLM を使うアプリを開いてもらう構成を作りました。LLM は Snowpark Container Services（SPCS）のサービスとして動かし、アプリは Streamlit in Snowflake の埋め込みで見せ、誰が使っているかは署名付きのチケットで渡します。この記事では、構成の全体像と、SQL・Google Apps Script（GAS）・Python のコード、実測した応答時間、作る途中で引っかかった点を載せます。AWS 東京リージョンの Snowflake アカウント（Business Critical）で、入口ページから LLM の呼び出しと記録までが通ることを確認しました（2026 年 12 月 12 日時点）。
 
 ## 課題：Snowflake ユーザーを人数分作らずに、LLM のアプリを使ってもらいたい
