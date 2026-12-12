@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { profile } from "../data/profile";
-import { getArticles, fmtDate } from "../lib/posts";
+import { getArticles, fmtDate, stripAdBanners } from "../lib/posts";
 
 // AI 向けに、技術記事の本文（Markdown）をまとめた 1 ファイル（llms.txt の補足。https://llmstxt.org）
 // Weekly Tech Note は AI 生成で量も多いため含めず、llms.txt のリンクに留める
@@ -23,7 +23,7 @@ export const GET: APIRoute = async ({ site }) => {
       `- 概要: ${a.data.description}`,
       ...(a.data.summary ? ["- 要点:", ...a.data.summary.map((s) => `  - ${s}`)] : []),
       "",
-      (a.body ?? "").trim(),
+      stripAdBanners(a.body ?? "").trim(),
       "",
       ...(a.data.faq?.length ? ["## よくある質問", "", ...a.data.faq.flatMap((f) => [`**Q. ${f.q}**`, "", f.a, ""])] : []),
     ]),

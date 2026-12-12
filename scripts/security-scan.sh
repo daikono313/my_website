@@ -49,6 +49,9 @@ for f in $(git ls-files 'src/content/*.md'); do
     src/content/articles/*)
       # タグが複数行にまたがっても見逃さないよう、改行を空白にしてから調べる
       prose=$(echo "$prose" | tr '\n' ' ')
+      # もしもアフィリエイトのバナー広告は、規約で広告ソースの変更が禁止されているため、発行されたコードのまま貼る。
+      # そのコードの <img>（image.moshimo.com のバナーと i.moshimo.com の計測用画像）に付く style="border:none;" だけは例外として認める（CSP で適用はされない）
+      prose=$(echo "$prose" | sed -E 's#(<img src="//(image|i)\.moshimo\.com/[^"<>]*"( (width|height)="[0-9]+")*) style="border:none;"#\1#g')
       echo "$prose" | grep -qiE '<\/?(script|iframe|frame|object|embed|applet|form|base|meta|link|style|svg|math|template|portal)([[:space:]/>]|$)' && bad_content+="$f: forbidden HTML element"$'\n'
       echo "$prose" | grep -qiE '<[a-z][^>]*[[:space:]/](on[a-z]+|style|srcdoc|formaction)[[:space:]]*=' && bad_content+="$f: forbidden HTML attribute"$'\n'
       echo "$prose" | grep -qiE '<[a-z][^>]*(href|src|action|data|poster|xlink:href)[[:space:]]*=[[:space:]]*["'"'"']?[[:space:]]*(javascript|data|vbscript):' && bad_content+="$f: dangerous URL in HTML"$'\n'

@@ -16,6 +16,8 @@ faq:
     a: 新しいセッションを開始したか、CLAUDE_CODE_PLUGIN_DIRS が mod のフォルダの絶対パスになっているか、claude plugin validate が通るかを順に確認します。それでも表示されなければ、claude --debug で起動してデバッグログにフックの失敗が出ていないかを見ます。
 ---
 
+<a href="//af.moshimo.com/af/c/click?a_id=5979133&p_id=7640&pc_id=22095&pl_id=95456" rel="nofollow" referrerpolicy="no-referrer-when-downgrade" attributionsrc><img src="//image.moshimo.com/af-img/7398/000000095456.png" width="728" height="90" style="border:none;"></a><img src="//i.moshimo.com/af/i/impression?a_id=5979133&p_id=7640&pc_id=22095&pl_id=95456" width="1" height="1" style="border:none;" loading="lazy">
+
 Claude Code の mod（プラグイン）を使うと、セッションのコストを入力欄の上に常に表示できます。mod とは、Claude Code の画面の表示や動作を TypeScript のフックで変えられる仕組みのことです。この記事で作る mod「session-cost」は、4 つのファイルと `~/.claude/settings.json` への 1 行の追加で動き、Sonnet 以外のモデルを使っているときは警告も出します。Claude Code 2.1.325 で動作を確認しました（2026 年 11 月時点）。
 
 ## 課題：コストと使用中のモデルが、作業中に見えない
