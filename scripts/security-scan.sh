@@ -8,7 +8,8 @@ ok()  { echo "✅ $1"; }
 ng()  { echo "❌ $1"; fail=1; }
 
 # 1. 秘密情報（追跡対象ファイル）
-patterns='AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{50,}|sk-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+# sk- は単語の途中（URL の "...large-task-values-..." など）に一致しないよう、直前が英数字でないときだけ検出する
+patterns='AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{50,}|(^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
 if hits=$(git grep -nIE "$patterns" -- ':!scripts/security-scan.sh' 2>/dev/null); then
   ng "secret scan"; echo "$hits"
 else ok "secret scan"; fi
