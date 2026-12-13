@@ -78,7 +78,7 @@ faq:                      # 任意。本文で答えている質問だけ。末�
 
 ## 5.1 広告（アフィリエイトリンク）を入れるとき
 
-Articles と Weekly Tech Note に入れられる（Weekly は AI の自動生成では入れさせず、人が確認するときに足す）。
+Articles と Weekly Tech Note に入れられる（Weekly は AI の自動生成では入れさせず、公開後に人が PR で足す）。
 
 - **リンクは ASP が発行した URL だけを Markdown のリンクにする**: `[商品名](https://af.moshimo.com/af/c/click?...)`。ASP は原則 **もしもアフィリエイト**（本は楽天・Amazon とも、もしもで作る）。もしものテキストリンク（`pl_id=616`）の `href` を使い、`//af.moshimo.com/...` のように `https:` がなければ付ける。「かんたんリンク」（`<script>` で表示するカード）はこのサイトでは表示されないので使わない。リンクの前に「PR」ラベルが CSS で自動で付く（景品表示法のステルスマーケティング規制への対応）。**PR を本文に手書きしない**（二重になる）
 - 対応している ASP のドメインは `src/styles/global.css` の一覧（もしもアフィリエイト〔`af.moshimo.com`〕・A8.net〔`px.a8.net`・`rpx.a8.net`〕・楽天・バリューコマース・Amazon の短縮 URL）。**一覧にない ASP のリンクにはラベルが付かない**ので、新しい ASP を使うときは先にドメインを足す（`scripts/validate-weekly.mjs` の `AD_HOSTS` にも足し、リンク確認で広告リンクにアクセスしないようにする）。ビルド後に `npm run dev` でラベルが出ているか目で確認する

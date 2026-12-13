@@ -15,8 +15,13 @@
 | # | 実施内容 | 担保する仕組み |
 |---|----------|----------------|
 | 1 | 毎週月曜 07:17 JST に `weekly-report.yml` が前週分を収集し、Cloudflare Workers AI（無料枠）で生成する。schedule は数時間遅れることがあるため、12:43 JST に予備の実行がある（作成済みならスキップ） | GitHub Actions（schedule）。手動実行は Actions 画面から `week` を指定 |
-| 2 | `validate-weekly --check-links`・build・`security-scan` がすべて通ったら、自動診断レポートを作って push → PR → 診断結果をコメント → bot の PR で承認待ちになる CI（`build-and-scan`・Preview）を承認 | ワークフロー内のステップ、pre-push hook |
-| 3 | Preview URL で内容（AI の要約・項目の選び方）を確認し、問題なければマージする（AI の誤りは公開前にここで止める）。質が足りなければ skill `weekly-tech-report` で Claude が書き直す | ブランチ保護（PR 必須・CI 必須） |
+| 2 | `validate-weekly --check-links`・build・`security-scan` がすべて通ったら、内容の確認（AI）を行う。生成した文を 1 つずつ、リンク先として収集した項目の本文と照らし、日付・数値・名称・提供状況が食い違っていないかを Workers AI に判定させる | `scripts/weekly/review.mjs`（すべての文に判定が返らなければ「確認できなかった」にする） |
+| 3 | 自動診断レポートを作って push → PR → 診断結果と内容の確認の結果をコメント → bot の PR で承認待ちになる CI（`build-and-scan`・Preview）を承認 | ワークフロー内のステップ、pre-push hook |
+| 4 | **内容の確認で指摘がなければ自動でマージする**。条件は、PR の変更が生成したファイル 1 つだけ・`build-and-scan` が通っている・確認したコミットのまま、の 3 つ。マージ後、デプロイ（`deploy.yml`）とプレビューの削除を起動する（`GITHUB_TOKEN` によるマージでは push をきっかけにしたワークフローが起動しないため） | `weekly-report.yml` の「Auto-merge and deploy」、ブランチ保護（PR 必須・CI 必須） |
+| 5 | 指摘があるとき・確認できなかったとき・自動マージに失敗したときは、PR を残してコメントする。人が Preview URL で内容を確認し、問題なければマージする。質が足りなければ skill `weekly-tech-report` で Claude が書き直す | PR コメント、ワークフローの失敗通知（自動マージの失敗時） |
+
+- 自動マージを一時的に止めたいとき: Actions 画面から手動実行し、`automerge` をオフにする（schedule の実行は常に自動マージの対象）。恒久的に止めるときは、`weekly-report.yml` の「Auto-merge and deploy」のステップを外す
+- 内容の確認（AI）は生成と同じモデルによる確認で、項目の選び方の良し悪しと、収集した本文にない誤りは見ていない。公開後に誤りを見つけたら、PR で直すか `git revert` する
 
 ## 初回セットアップ
 - `npm install`（`prepare` で `core.hooksPath=.githooks` を設定）
