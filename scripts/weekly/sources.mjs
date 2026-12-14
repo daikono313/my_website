@@ -30,6 +30,9 @@ export const SOURCES = [
   // 2. OSS（GitHub Releases）
   ...[
     "apache/iceberg",
+    "apache/iceberg-python",
+    "apache/iceberg-rust",
+    "apache/polaris", // Iceberg の REST カタログ
     "apache/spark",
     "delta-io/delta",
     "apache/airflow",
@@ -53,6 +56,9 @@ export const SOURCES = [
     ["AWS Big Data Blog", "https://aws.amazon.com/blogs/big-data/feed/"],
     ["dbt Labs Blog", "https://www.getdbt.com/blog/rss.xml"],
     ["dbt Developer Blog", "https://docs.getdbt.com/blog/rss.xml"],
+    ["dltHub Blog", "https://dlthub.com/blog/rss.xml"],
+    ["Apache Polaris Blog", "https://polaris.apache.org/blog/index.xml"],
+    ["Apache Airflow Blog", "https://airflow.apache.org/blog/index.xml"],
     ["Dagster Blog", "https://dagster.io/blog/rss.xml"],
     ["DuckDB Blog", "https://duckdb.org/feed.xml"],
     ["MotherDuck Blog", "https://motherduck.com/rss.xml"],
@@ -81,7 +87,31 @@ export const SOURCES = [
     ["Zenn Snowflake", "https://zenn.dev/topics/snowflake/feed"],
     ["Zenn Databricks", "https://zenn.dev/topics/databricks/feed"],
     ["Zenn データエンジニアリング", "https://zenn.dev/topics/dataengineering/feed"],
+    ["Zenn Iceberg", "https://zenn.dev/topics/iceberg/feed"],
+    ["Zenn dlt", "https://zenn.dev/topics/dlt/feed"],
+    ["Zenn DuckDB", "https://zenn.dev/topics/duckdb/feed"],
     ["Qiita dbt", "https://qiita.com/tags/dbt/feed"],
+    ["Qiita Iceberg", "https://qiita.com/tags/iceberg/feed"],
+    ["Qiita dlt", "https://qiita.com/tags/dlt/feed"],
     ["Qiita Snowflake", "https://qiita.com/tags/snowflake/feed"],
   ].map(([name, url]) => ({ name, category: "blog", region: "ja", type: "feed", url })),
+];
+
+// 毎週かならず追う主要な技術（「技術ウォッチ」の表の行。この順に並ぶ）
+// repos: その技術のリリースとして表に並べる OSS（SOURCES の github-releases の repo）
+// match: タイトル・本文がこの正規表現に一致する項目を、その技術の「関連する動き」の候補にする（製品リリースノート・ブログも対象）
+// not: match に一致しても、これに一致する項目は候補から外す（同じ略語の別物を除く）
+export const TECHS = [
+  { name: "dbt", repos: ["dbt-labs/dbt"], match: /\bdbt\b/i },
+  // 「DLT」は Databricks の Delta Live Tables の略でもあるので、Databricks の文脈のものは外す
+  { name: "dlt", repos: ["dlt-hub/dlt"], match: /\bdlt\b|dlthub|dlt-hub/i, not: /delta live tables|databricks|lakeflow/i },
+  { name: "Apache Iceberg", repos: ["apache/iceberg", "apache/iceberg-python", "apache/iceberg-rust", "apache/polaris"], match: /iceberg|\bpolaris\b/i },
+  { name: "Delta Lake", repos: ["delta-io/delta"], match: /delta lake|delta table|delta sharing|delta-io/i },
+  { name: "DuckDB", repos: ["duckdb/duckdb"], match: /duckdb|motherduck|ducklake/i },
+  { name: "Apache Spark", repos: ["apache/spark"], match: /\bspark\b|pyspark/i },
+  { name: "Apache Airflow", repos: ["apache/airflow"], match: /\bairflow\b/i },
+  { name: "Dagster", repos: ["dagster-io/dagster"], match: /\bdagster\b/i },
+  { name: "Trino", repos: ["trinodb/trino"], match: /\btrino\b/i },
+  { name: "Polars", repos: ["pola-rs/polars"], match: /\bpolars\b/i },
+  { name: "Apache Arrow", repos: ["apache/arrow"], match: /apache arrow|\barrow flight\b|pyarrow|\badbc\b/i },
 ];

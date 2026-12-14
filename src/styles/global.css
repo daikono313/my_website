@@ -19,6 +19,12 @@
   --code-number: #c2410c;
   --code-func: #0369a1;
   --code-punc: #57534e;
+  --ok: #15803d;
+  --ok-soft: #dcfce7;
+  --warn: #b45309;
+  --warn-soft: #fef3c7;
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
   --mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, monospace;
   --sans: "Inter", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
   color-scheme: light dark;
@@ -33,6 +39,12 @@
     --muted: #a8a29e;
     --accent: #38bdf8;
     --accent-soft: #0c4a6e55;
+    --ok: #4ade80;
+    --ok-soft: #14532d66;
+    --warn: #fbbf24;
+    --warn-soft: #78350f66;
+    --danger: #f87171;
+    --danger-soft: #7f1d1d66;
     --c0: #2f2b28;
     --c1: #0c4a6e;
     --c2: #0369a1;
@@ -160,6 +172,46 @@ footer { padding: 40px 0 60px; border-top: 1px solid var(--border); font-family:
 .highlights.compact { font-size: 0.88rem; color: var(--muted); margin-bottom: 10px; }
 .highlights-box { border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 8px 8px 0; padding: 16px 20px; margin: 8px 0 8px; max-width: 720px; }
 .highlights-box h2 { margin: 0 0 8px; }
+/* Weekly: 節へのリンク */
+.section-nav { display: flex; flex-wrap: wrap; gap: 6px; max-width: 720px; margin: 16px 0 0; }
+.section-nav a { font-family: var(--mono); font-size: 0.75rem; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); }
+.section-nav a:hover { text-decoration: none; border-color: var(--accent); color: var(--accent); }
+/* Weekly: 本文。節の区切りと、説明文 */
+.weekly-note h2 { margin-top: 44px; padding-top: 24px; border-top: 1px solid var(--border); scroll-margin-top: 16px; }
+.weekly-note h2:first-child { margin-top: 8px; padding-top: 0; border-top: 0; }
+.weekly-note h3 { font-family: var(--mono); font-size: 1rem; margin: 28px 0 10px; }
+.weekly-note h2 + p, .weekly-note .wk-table + p { font-size: 0.85rem; color: var(--muted); }
+/* Weekly: 表（class は src/lib/weekly-html.ts がビルド時に付ける） */
+.weekly-note .wk-table { display: table; width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; font-size: 0.9rem; margin: 12px 0 16px; }
+.weekly-note .wk-table th, .weekly-note .wk-table td { border: 0; border-bottom: 1px solid var(--border); padding: 10px 12px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.weekly-note .wk-table tbody tr:last-child td { border-bottom: 0; }
+.weekly-note .wk-table th { font-family: var(--mono); font-size: 0.72rem; font-weight: 600; color: var(--muted); background: var(--bg); white-space: nowrap; }
+.weekly-note .wk-table td:first-child { white-space: nowrap; }
+/* 以前の形式の表（OSS リリース: プロジェクト・種別・公開日・主な変更）は、最後の列以外を折り返さない */
+.weekly-note table[class="wk-table"] td:not(:last-child) { white-space: nowrap; }
+.weekly-note .wk-actions { border-left: 3px solid var(--accent); }
+@media (min-width: 641px) { .weekly-note .wk-actions td:nth-child(2) { width: 36%; } }
+.weekly-note .wk-tech td:nth-child(2) { font-family: var(--mono); font-size: 0.8rem; min-width: 9em; }
+.weekly-note :is(.wk-status, .wk-ai) td:last-child, .weekly-note .wk-oss td:last-child { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.weekly-note .wk-ai td:first-child { white-space: normal; min-width: 6.5em; }
+@media (min-width: 641px) { .weekly-note .wk-status th:first-child { width: 9.5em; } .weekly-note .wk-ai th:first-child { width: 8em; } .weekly-note :is(.wk-status, .wk-ai) th:last-child { width: 4.5em; } }
+.weekly-note .wk-oss td:first-child { white-space: normal; min-width: 8em; font-family: var(--mono); font-size: 0.8rem; }
+/* Weekly: ステータス・種別のバッジ */
+.badge { display: inline-block; font-family: var(--mono); font-size: 0.7rem; font-weight: 600; line-height: 1.5; padding: 1px 8px; border-radius: 999px; white-space: nowrap; background: var(--border); color: var(--muted); }
+.badge-ok { background: var(--ok-soft); color: var(--ok); }
+.badge-info { background: var(--accent-soft); color: var(--accent); }
+.badge-warn { background: var(--warn-soft); color: var(--warn); }
+.badge-danger { background: var(--danger-soft); color: var(--danger); }
+/* スマホ幅では、表の 1 行を 1 つのまとまりとして縦に並べる（横スクロールさせない） */
+@media (max-width: 640px) {
+  .weekly-note .wk-table, .weekly-note .wk-table tbody, .weekly-note .wk-table tr, .weekly-note .wk-table td { display: block; }
+  .weekly-note .wk-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .weekly-note .wk-table tr { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  .weekly-note .wk-table tbody tr:last-child { border-bottom: 0; }
+  .weekly-note .wk-table td { border: 0; padding: 0; }
+  .weekly-note .wk-table td + td { margin-top: 6px; }
+  .weekly-note .wk-table td:first-child { white-space: normal; }
+}
 .pager { display: flex; justify-content: space-between; gap: 16px; padding: 24px 0; border-top: 1px solid var(--border); font-size: 0.88rem; max-width: 720px; }
 .ai-note { font-size: 0.78rem; color: var(--muted); max-width: 720px; margin: 0 0 32px; }
 .draft { font-family: var(--mono); font-size: 0.7rem; margin-left: 8px; padding: 1px 6px; border: 1px solid var(--muted); border-radius: 4px; color: var(--muted); }

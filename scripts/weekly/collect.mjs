@@ -137,8 +137,9 @@ await Promise.all(
 
 items.sort((a, b) => a.category.localeCompare(b.category) || a.date.localeCompare(b.date));
 // 同じ収集元に同じタイトルが複数ページで載ることがある（例: Databricks の製品別と月別のリリースノート）ので1件にする
+// 同じ記事が複数のフィードに載ることもある（例: Zenn の複数のトピック）ので、同じ URL も1件にする
 const seen = new Set();
-const unique = items.filter((it) => !seen.has(`${it.source}\n${it.title}`) && seen.add(`${it.source}\n${it.title}`));
+const unique = items.filter((it) => !seen.has(`${it.source}\n${it.title}`) && !seen.has(it.url) && seen.add(`${it.source}\n${it.title}`) && seen.add(it.url));
 unique.forEach((it, i) => (it.id = `i${i + 1}`));
 coverage.sort((a, b) => a.category.localeCompare(b.category) || a.source.localeCompare(b.source));
 process.stdout.write(JSON.stringify({ weekStart: week.weekStart, weekEnd: week.weekEnd, items: unique, coverage }, null, 2));

@@ -13,7 +13,7 @@
 // - 確認できないとき・指摘があるときは、通さない側に倒す（自動マージしない）
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { safeText, truncate } from "./lib.mjs";
+import { safeText, truncate, href, isAd } from "./lib.mjs";
 
 const MODEL = "@cf/openai/gpt-oss-120b";
 const MAX_SOURCE_CHARS = 80_000; // 生成（generate.mjs）と合わせて、無料枠（1日 10,000 Neurons）に収まる上限
@@ -30,7 +30,7 @@ const unescape = (s) => s.replace(/\\([\[\]`|*_])/g, "$1");
 const LINK = /\[((?:\\.|[^\]\\])*)\]\((https:\/\/[^)\s]+)\)/g;
 
 export function extractClaims(md, items) {
-  const byUrl = Map.groupBy(items, (it) => it.url);
+  const byUrl = Map.groupBy(items, (it) => href(it.url)); // generate.mjs がリンク先に書く形（href）で照らす
   const fm = md.match(/^---\n([\s\S]*?)\n---\n/);
   const front = fm?.[1] ?? "";
   const body = md.slice(fm?.[0].length ?? 0);
@@ -51,36 +51,50 @@ export function extractClaims(md, items) {
   for (const m of front.matchAll(/^\s+-\s+(.+)$/gm)) add("注目ポイント", yamlValue(m[1].trim()), null);
 
   let section = "";
-  for (const raw of body.split("\n")) {
-    const line = raw.trim();
+  const lines = body.split("\n").map((l) => l.trim());
+  const isSeparator = (l) => /^\|[\s|:-]+\|$/.test(l ?? "");
+  lines.forEach((line, i) => {
     const h = line.match(/^##\s+(.+)$/);
     if (h) {
       section = h[1];
-      continue;
+      return;
     }
-    // 箇条書き・番号付きリスト・表の行だけを見る（見出し・説明文・表の見出し行は除く）
-    const isItem = /^(-|\d+\.)\s+/.test(line) || (line.startsWith("|") && !/^\|[\s|:-]+\|$/.test(line) && !line.startsWith("| プロジェクト"));
-    if (!isItem || line.includes("（AI 要約なし）") || /^- 今週は対応が必要な変更はありません$/.test(line)) continue;
+    // 箇条書き・番号付きリスト・表の行だけを見る（見出し・説明文・表の見出し行と区切り行は除く）
+    const isRow = line.startsWith("|") && !isSeparator(line) && !isSeparator(lines[i + 1]);
+    const isItem = /^(-|\d+\.)\s+/.test(line) || isRow;
+    if (!isItem || line.includes("（AI 要約なし）") || /^- 今週は対応が必要な変更はありません$/.test(line)) return;
+    // 関連書籍（広告）は、スクリプトが決まった一覧から入れたもので、AI の文ではない。確認の対象にしない
+    if (section === "関連書籍") {
+      for (const m of line.matchAll(LINK)) if (!isAd(m[2])) unknownUrls.push(m[2]);
+      return;
+    }
     const ids = [];
     for (const m of line.matchAll(LINK)) {
       const hit = byUrl.get(m[2]);
       if (hit) ids.push(...hit.map((it) => it.id));
       else unknownUrls.push(m[2]);
     }
-    const text = unescape(
-      line
-        .replace(LINK, (_, label) => (label === "出典" ? "" : label))
-        .replace(/^(-|\d+\.)\s+/, "")
-        .replace(/\*\*/g, "")
-        .replace(/（\s*(\/\s*)*）/g, "")
-        .replace(/\s*\|\s*/g, " | ")
-        .replace(/^\s*\|\s*|\s*\|\s*$/g, "")
-        .trim(),
-    );
-    if (!text) continue;
+    // スクリプトが入れたもの（出典のリンク・ステータスや種別のバッジ・日付）は、確認する文から外す。
+    // これらは出典の本文に書かれていないことがあり、文の誤りと取り違えられるため
+    const clean = (t) =>
+      unescape(
+        t
+          .replace(/（出典:[^）]*）/g, "")
+          .replace(LINK, (_, label) => (label === "出典" ? "" : label))
+          .replace(/(^|[^\\])`[^`]*`/g, "$1")
+          .replace(/\*\*/g, "")
+          .replace(/（\s*(\/\s*)*）/g, "")
+          .trim(),
+      );
+    const cells = isRow ? line.replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/) : [line.replace(/^(-|\d+\.)\s+/, "")];
+    const text = cells
+      .map(clean)
+      .filter((c) => c && c !== "—" && !/^\d{1,2}\/\d{1,2}$/.test(c))
+      .join(" | ");
+    if (!text) return;
     // トレンドはリンクを持たない（複数の項目をまとめた文）ので、出典は「本文で引用した項目すべて」
     add(section, text, ids.length ? [...new Set(ids)] : null);
-  }
+  });
   const cited = [...new Set(claims.flatMap((c) => c.ids ?? []))];
   return { claims, cited, unknownUrls: [...new Set(unknownUrls)] };
 }
