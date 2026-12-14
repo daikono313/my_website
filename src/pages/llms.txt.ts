@@ -16,7 +16,7 @@ export const GET: APIRoute = async ({ site }) => {
     "",
     `> ${line(profile.summary)}`,
     "",
-    `${profile.name}（${profile.title}／${profile.titleJa}）の個人サイト。手書きの技術記事と、データ基盤・OSS・AI×データの動きを毎週まとめた Weekly Tech Note（AI が作成し、人が確認して公開）を載せている。`,
+    `${profile.name}（${profile.title}／${profile.titleJa}）の個人サイト。手書きの技術記事と、データ基盤・OSS・AI×データの動きを毎週まとめた Weekly Tech Note（AI が作成し、出典との食い違いを AI が確認して公開）を載せている。`,
     "",
     "## Articles",
     "",

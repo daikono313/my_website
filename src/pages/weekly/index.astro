@@ -7,7 +7,7 @@ import { getWeeklies, fmtPeriod } from "../../lib/posts";
 import { collectionLd } from "../../lib/seo";
 
 const weeklies = await getWeeklies();
-const description = "データ基盤製品（Snowflake・Databricks・BigQuery など）、OSS、AI×データの 1 週間の動きと注目記事を、毎週月曜にまとめたレポート。AI が公開情報から作成し、人が確認して公開しています。";
+const description = "データ基盤製品（Snowflake・Databricks・BigQuery など）、OSS、AI×データの 1 週間の動きと注目記事を、毎週月曜にまとめたレポート。AI が公開情報から作成し、出典と食い違いがないかを AI が確認したうえで公開しています。";
 const ld = collectionLd(Astro.site!, {
   url: new URL(Astro.url.pathname, Astro.site),
   name: `Weekly Tech Note｜${profile.name}`,

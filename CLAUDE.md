@@ -9,6 +9,7 @@
 
 - GitHub アカウントは daikono313（git/gh とも自動切替済み）。
 - **push / PR 作成前に必ず `/prepush-security-review` を実行する**。pre-push hook が `.security-review/<SHA>.md` の `Verdict: PASS` を要求する。PR 作成後はレポートを PR コメントに投稿する。
+- **マージは人が行う。例外は Weekly Tech Note の PR だけ**（`weekly/<weekStart>` ブランチで、変更が `src/content/weekly/<weekStart>.md` だけのもの）。内容を確認したうえで、CI が通れば自動でマージしてよい（2026-12-13 にユーザーが決めた方針）。
 - リリースフロー: docs/RELEASE.md
 
 ## サイト構成
@@ -33,7 +34,7 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 | 置き場所 | 内容 | 追加方法 |
 |---|---|---|
 | `src/content/articles/*.md` | 技術記事。frontmatter の `summary`（要点）・`faq`・`updated` は任意で、要点ボックス・よくある質問・構造化データになる | 手で書いて PR。書き方は skill `seo-aio-article`（SEO・AIO） |
-| `src/content/weekly/<weekStart>.md` | Weekly Tech Note | 毎週月曜に GitHub Actions + Workers AI が自動生成して PR → 人が確認してマージ。手動で作り直すときは skill `weekly-tech-report` |
+| `src/content/weekly/<weekStart>.md` | Weekly Tech Note | 毎週月曜に GitHub Actions + Workers AI が自動生成して PR → 内容の確認（AI）で指摘がなく CI が通れば自動でマージしてデプロイ。指摘があるとき・確認できなかったときは PR を残し、人が確認してマージ。手動で作り直すときは skill `weekly-tech-report` |
 | `src/content.config.ts` | 上記2つの frontmatter スキーマ | |
 | `src/data/profile.ts` | プロフィール・スキル・強調するリポジトリ | 手で編集 |
 | `src/lib/github.ts` | GitHub 統計（ビルド時に API から取得。公開リポジトリのみ） | |
@@ -45,13 +46,13 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 - `src/components/`: `SiteNav`（タブ）、`PageHeader`（見出し）、`PostCards`（トップのカード）、`PostList`（一覧）、`TagList`（タグ → タグ検索へのリンク）
 - `src/lib/posts.ts`: 記事とウィークリーを共通の `Post` 型で扱う（一覧・トップ・検索で共用）
 - `src/styles/global.css`: スタイルはこの1ファイル。色は `:root` の変数で、ダークモードに対応
-- `scripts/weekly/`: Weekly Tech Note の自動生成（`sources.mjs` 情報源 / `collect.mjs` 収集 / `generate.mjs` Workers AI で生成・描画 / `auto-review.sh` 自動診断レポート）。AI には項目 ID と（照合用の）タイトルだけを返させ、リンクはスクリプトが収集した URL から差し込む。タイトルが一致しない参照は捨てる。リリースのステータス（GA / Public Preview など）と OSS の種別は AI ではなくスクリプトが原文の表記から判定する（`lib.mjs`）。Pickup は海外 3 本と国内 2 本の枠
+- `scripts/weekly/`: Weekly Tech Note の自動生成（`sources.mjs` 情報源 / `collect.mjs` 収集 / `generate.mjs` Workers AI で生成・描画 / `review.mjs` 生成した文を出典と照らす内容の確認（自動マージしてよいかの判定） / `auto-review.sh` 自動診断レポート）。AI には項目 ID と（照合用の）タイトルだけを返させ、リンクはスクリプトが収集した URL から差し込む。タイトルが一致しない参照は捨てる。リリースのステータス（GA / Public Preview など）と OSS の種別は AI ではなくスクリプトが原文の表記から判定する（`lib.mjs`）。Pickup は海外 3 本と国内 2 本の枠
 
 ### 守ること
 - **CSP**（`public/_headers`）: インラインのスクリプト・スタイルは使わない（`style="..."` も不可）。スクリプトは `src/client/` に置き、Astro に外部ファイルとして出力させる。例外は実行されない構造化データ（`type="application/ld+json"`）だけで、必ず `jsonLd()` を通して出力する。外部の画像は `img-src` で許可したもしもアフィリエイトのバナー（`image.moshimo.com`・`i.moshimo.com`）だけ
 - クライアント JS で DOM を組み立てるときは `textContent` を使い、`innerHTML` は使わない
 - コンテンツの Markdown: `javascript:` などの危険なリンクは書かない。生の HTML は **記事（articles）だけ** 許可し、`<details>` `<kbd>` `<figure>` `<a>` `<img>`（自サイトの画像と、もしものバナー広告）など表示用のものに限る。`<script>` `<iframe>` `<form>` `<style>` `<svg>` など、`on〜` 属性・`style` 属性は禁止（CSP でも動かない。もしものバナー広告のコードに付く `style="border:none;"` だけは `scripts/security-scan.sh` が例外にする）。AI が生成する Weekly は生の HTML を一切禁止（`scripts/security-scan.sh` が検出する）
-- 広告（アフィリエイトリンク）は ASP の URL だけを Markdown のリンクにする（もしもアフィリエイトのテキストリンクの `href`。`[商品名](https://af.moshimo.com/af/c/click?...)`）。リンクの前に「PR」ラベルが CSS で自動で付く（`src/styles/global.css` の ASP ドメイン一覧。ステマ規制対応。新しい ASP を使うときはドメインを足し、`scripts/validate-weekly.mjs` の `AD_HOSTS` にも足す。リンク確認で広告リンクにアクセスしないため）。バナー広告（画像）は **もしもアフィリエイトだけ・記事（articles）だけ** で、もしもが発行したコードを 1 文字も変えずに貼る（規約で広告ソースの変更・バナーの加工が禁止。大きさは `.prose img` で本文の幅に収まるだけ）。それ以外の ASP の `<img>`・`<script>` は貼らない（CSP で表示されない）。バナーを載せるとページ表示のたびに閲覧者のブラウザがもしもに接続するので、`/privacy/` の記載と合わせておく。Weekly の自動生成（AI）には入れさせず、人が確認時に足す。書き方は skill `seo-aio-article` の「5.1 広告」
+- 広告（アフィリエイトリンク）は ASP の URL だけを Markdown のリンクにする（もしもアフィリエイトのテキストリンクの `href`。`[商品名](https://af.moshimo.com/af/c/click?...)`）。リンクの前に「PR」ラベルが CSS で自動で付く（`src/styles/global.css` の ASP ドメイン一覧。ステマ規制対応。新しい ASP を使うときはドメインを足し、`scripts/validate-weekly.mjs` の `AD_HOSTS` にも足す。リンク確認で広告リンクにアクセスしないため）。バナー広告（画像）は **もしもアフィリエイトだけ・記事（articles）だけ** で、もしもが発行したコードを 1 文字も変えずに貼る（規約で広告ソースの変更・バナーの加工が禁止。大きさは `.prose img` で本文の幅に収まるだけ）。それ以外の ASP の `<img>`・`<script>` は貼らない（CSP で表示されない）。バナーを載せるとページ表示のたびに閲覧者のブラウザがもしもに接続するので、`/privacy/` の記載と合わせておく。Weekly の自動生成（AI）には入れさせず、公開後に人が PR で足す。書き方は skill `seo-aio-article` の「5.1 広告」
 - アクセス記録に IP・UA 全文・リファラーの URL 全体・Cookie を保存しない（docs/analytics.md）
 - 問い合わせの送信先アドレスは Apps Script のスクリプトプロパティにだけ置く。リポジトリ・Worker・ページに書かない
 

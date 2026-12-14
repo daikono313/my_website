@@ -11,6 +11,10 @@ on:
       week:
         description: "対象週の開始日（月曜, YYYY-MM-DD）。空なら前週"
         required: false
+      automerge:
+        description: "内容の確認（AI）と CI が通ったら、自動でマージしてデプロイする"
+        type: boolean
+        default: true
 
 concurrency:
   group: weekly-report
@@ -23,9 +27,9 @@ jobs:
   generate:
     runs-on: ubuntu-latest
     permissions:
-      contents: write # weekly/<週> ブランチの push
-      pull-requests: write # PR 作成とコメント
-      actions: write # bot が作った PR の CI は「承認待ち」になるため、このワークフローで承認する
+      contents: write # weekly/<週> ブランチの push と、自動マージ
+      pull-requests: write # PR 作成・コメント・マージ
+      actions: write # bot が作った PR の CI は「承認待ち」になるため、このワークフローで承認する。マージ後のデプロイとプレビュー削除の起動にも使う
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,20 +74,51 @@ jobs:
           npm run build
           bash scripts/security-scan.sh
 
+      # 人の代わりに、要約が出典（収集した項目）と食い違っていないかを AI に確認させる。
+      # 指摘があるとき・確認できなかったときも PR は作り、自動マージだけをやめる（人が確認する）
+      - name: Review content (Workers AI)
+        id: review
+        if: steps.collect.outputs.skip != 'true'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+          WEEK: ${{ steps.collect.outputs.week }}
+        run: |
+          # 終了コード: 0 = 指摘なし / 1 = 指摘あり / 2 = 確認できなかった
+          code=0
+          node scripts/weekly/review.mjs items.json "src/content/weekly/$WEEK.md" --out review.md || code=$?
+          case "$code" in 0) result=pass ;; 1) result=ng ;; *) result=error ;; esac
+          [ -f review.md ] || printf '## 📝 内容の確認（AI）\n\n結果: ⚠️ 確認できなかった（自動マージしない。人が確認する）\n' > review.md
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+
       - name: Commit, review, push, PR
+        id: pr
         if: steps.collect.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WEEK: ${{ steps.collect.outputs.week }}
           ITEMS: ${{ steps.collect.outputs.items }}
+          REVIEW: ${{ steps.review.outputs.result }}
+          AUTOMERGE: ${{ inputs.automerge }} # schedule では空（= 自動マージする）。手動実行でオフにしたときだけ "false"
         run: |
+          if [ "$REVIEW" = "pass" ] && [ "$AUTOMERGE" != "false" ]; then automerge=yes; else automerge=no; fi
           file="src/content/weekly/$WEEK.md"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "weekly/$WEEK"
           git commit -m "weekly: $WEEK週のテックレポート（Workers AI 自動生成）"
-          report=$(bash scripts/weekly/auto-review.sh "$file" "$ITEMS")
+          report=$(bash scripts/weekly/auto-review.sh "$file" "$ITEMS" "$REVIEW")
           git push -u origin "weekly/$WEEK" # pre-push hook がレポートと自動検査を確認する
+          case "$REVIEW" in
+            pass) review_line="内容の確認（AI）: 指摘なし（結果は PR コメント参照）" ;;
+            ng) review_line="内容の確認（AI）: **指摘あり**（PR コメントの「指摘」を見て、直すか、そのままでよいかを決める）" ;;
+            *) review_line="内容の確認（AI）: **確認できなかった**（PR コメント参照）" ;;
+          esac
+          if [ "$automerge" = "yes" ]; then
+            merge_line="CI（build-and-scan）が通ったら、このワークフローが自動でマージしてデプロイする（人の確認は入らない）"
+          else
+            merge_line="**自動マージしない**。人が Preview URL で、「今週のアクション」が妥当か・要約がリンク先と食い違っていないかを確認してマージする"
+          fi
           cov() { jq -r --arg st "$1" '[.coverage[] | select(.status == $st) | .source] | join("、") | if . == "" then "なし" else . end' items.json; }
           cat > pr-body.md <<MD
           ## 概要
@@ -95,11 +130,10 @@ jobs:
           ## 変更内容
           - \`$file\` を追加（収集 $ITEMS 件から AI が選定・要約）
 
-          ## 確認（マージ前に人が見る）
-          - [ ] Preview URL で表示を確認
-          - [ ] 「今週のアクション」と影響度（🔴🟡🟢）が妥当か
-          - [ ] 要約がリンク先の内容と食い違っていないか
+          ## 確認
           - [x] 自動診断 **Verdict: PASS**（結果は PR コメント参照）
+          - $review_line
+          - $merge_line
 
           ## リリース影響
           - [x] なし
@@ -111,6 +145,13 @@ jobs:
           MD
           url=$(gh pr create --base main --head "weekly/$WEEK" --title "weekly: $WEEK週のテックレポート" --body-file pr-body.md)
           gh pr comment "$url" --body-file "$report"
+          gh pr comment "$url" --body-file review.md
+          {
+            echo "url=$url"
+            echo "number=$(gh pr view "$url" --json number --jq .number)"
+            echo "sha=$(git rev-parse HEAD)"
+            echo "automerge=$automerge"
+          } >> "$GITHUB_OUTPUT"
           # bot（github-actions）が作った PR の pull_request CI は承認待ちで止まるので、自分で作った PR の分だけ承認する
           for i in $(seq 1 12); do
             # 承認待ちは status=completed / conclusion=action_required で返ることがあるため両方を見る
@@ -124,3 +165,53 @@ jobs:
           else
             gh pr comment "$url" --body "⚠️ CI が承認待ちのままです。Actions 画面で該当の実行を開き「Approve and run」を押してください。"
           fi
+
+      # 内容の確認（AI）で指摘がなかったときだけ、CI を待ってマージし、デプロイする
+      - name: Auto-merge and deploy
+        if: steps.collect.outputs.skip != 'true' && steps.pr.outputs.automerge == 'yes'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WEEK: ${{ steps.collect.outputs.week }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ steps.pr.outputs.sha }}
+        run: |
+          fail() {
+            gh pr comment "$PR_URL" --body "⚠️ 自動マージしませんでした: ${1}。人が確認してマージしてください。"
+            echo "::error::自動マージしなかった: $1"
+            exit 1
+          }
+          # 1. この PR が変えるのは、生成したファイル 1 つだけであること
+          files=$(gh pr diff "$PR_URL" --name-only)
+          [ "$files" = "src/content/weekly/$WEEK.md" ] || fail "PR の変更が想定と違う"
+          # 2. 必須の CI（ci.yml の build-and-scan）が通り、Preview のジョブ（preview）も終わるまで待つ（最大 15 分）
+          #    preview は build-and-scan のあとに始まるので、終わるのを待たずにマージすると、マージ後にプレビューが作られて残る
+          state=timeout
+          bucket() { jq -r --arg n "$1" '[.[] | select(.name == $n)][0].bucket // "none"' <<<"${checks:-[]}"; }
+          for i in $(seq 1 60); do
+            checks=$(gh pr checks "$PR_URL" --json name,bucket 2>/dev/null) || true # 実行中・失敗のときは 0 以外で終わる
+            required=$(bucket build-and-scan)
+            preview=$(bucket preview)
+            if [ "$required" = "fail" ] || [ "$required" = "cancel" ]; then state=fail; break; fi
+            if [ "$required" = "pass" ] && [ "$preview" != "none" ] && [ "$preview" != "pending" ]; then state=pass; break; fi
+            sleep 15
+          done
+          [ "$state" = "pass" ] || fail "CI が通らなかった（${state}）"
+          # 3. 確認したコミットだけをマージする（main が進んでいる・ブランチに別のコミットが積まれた、などのときは失敗する）
+          merged_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          gh pr merge "$PR_URL" --squash --match-head-commit "$HEAD_SHA" || fail "マージに失敗した"
+          # 4. GITHUB_TOKEN によるマージでは、main への push をきっかけにしたデプロイが起動しないので、手動実行として起動する
+          #    （起動していた場合も、deploy.yml の concurrency で 1 つにまとまる）
+          note=""
+          gh workflow run deploy.yml --ref main || note="デプロイを起動できませんでした（毎日 06:00 JST の定期デプロイで反映されます）。"
+          # 5. 同じ理由で、PR を閉じたときの CI（プレビューの削除）も起動しないことがある。起動していなければ手動実行で削除する
+          sleep 30
+          closed_run=$(gh run list --workflow ci.yml --branch "weekly/$WEEK" --event pull_request --limit 5 --json databaseId,status,conclusion,createdAt \
+            --jq "[.[] | select(.createdAt >= \"$merged_at\")][0] // empty") || closed_run=""
+          if [ -z "$closed_run" ]; then
+            gh workflow run ci.yml --ref main -f cleanup_pr="$PR_NUMBER" || note="$note プレビュー（pr-${PR_NUMBER}）を削除できませんでした。"
+          elif jq -e '.status == "action_required" or .status == "waiting" or .conclusion == "action_required"' <<<"$closed_run" >/dev/null; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$(jq -r .databaseId <<<"$closed_run")/approve" || note="$note プレビュー（pr-${PR_NUMBER}）を削除できませんでした。"
+          fi
+          gh pr comment "$PR_URL" --body "✅ 内容の確認（AI）と CI が通ったので、自動でマージしました。本番へのデプロイを起動しています。$note"
+          [ -z "$note" ] || echo "::warning::$note"
