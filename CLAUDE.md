@@ -24,7 +24,7 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 | `/privacy/` | `src/pages/privacy.astro` | プライバシーポリシー・免責事項（問い合わせ・アクセス解析・広告の扱い）。フッターからリンク。アクセス記録・フォーム・広告の仕組みを変えたらここも直す |
 | `/api/contact` | `src/worker.ts` | フォームの受付。Origin 確認 → 入力検証 → Turnstile 検証 → Google Apps Script に転送（Apps Script が Gmail で送る） |
 | `/articles/` `/articles/<slug>/` | `src/pages/articles/` | 手書きの技術記事の一覧と詳細 |
-| `/weekly/` `/weekly/<weekStart>/` | `src/pages/weekly/` | Weekly Tech Note の一覧と詳細（注目ポイント・前後の週へのリンク・AI 生成の注記） |
+| `/weekly/` `/weekly/<weekStart>/` | `src/pages/weekly/` | Weekly Tech Note の一覧と詳細（注目ポイント・節へのリンク・前後の週へのリンク・AI 生成の注記）。本文は 今週のアクション → トレンド → 技術ウォッチ → OSS リリース → リリースノート（製品別）→ AI × データ → Pickup 記事 |
 | `/api/pv` | `src/worker.ts` + `src/client/pv.ts` | ページ表示の記録（本番のみ）→ Workers Analytics Engine。SQL での分析方法は docs/analytics.md |
 | `/search/` | `src/pages/search.astro` + `src/client/search.ts` | キーワード・種類・タグによる検索。`?q=` `?kind=` `?tag=` で条件を共有できる |
 | `/search-index.json` | `src/pages/search-index.json.ts` | 検索インデックス（ビルド時に生成） |
@@ -46,7 +46,8 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 - `src/components/`: `SiteNav`（タブ）、`PageHeader`（見出し）、`PostCards`（トップのカード）、`PostList`（一覧）、`TagList`（タグ → タグ検索へのリンク）
 - `src/lib/posts.ts`: 記事とウィークリーを共通の `Post` 型で扱う（一覧・トップ・検索で共用）
 - `src/styles/global.css`: スタイルはこの1ファイル。色は `:root` の変数で、ダークモードに対応
-- `scripts/weekly/`: Weekly Tech Note の自動生成（`sources.mjs` 情報源 / `collect.mjs` 収集 / `generate.mjs` Workers AI で生成・描画 / `review.mjs` 生成した文を出典と照らす内容の確認（自動マージしてよいかの判定） / `auto-review.sh` 自動診断レポート）。AI には項目 ID と（照合用の）タイトルだけを返させ、リンクはスクリプトが収集した URL から差し込む。タイトルが一致しない参照は捨てる。リリースのステータス（GA / Public Preview など）と OSS の種別は AI ではなくスクリプトが原文の表記から判定する（`lib.mjs`）。Pickup は海外 3 本と国内 2 本の枠
+- `scripts/weekly/`: Weekly Tech Note の自動生成（`sources.mjs` 情報源と、毎週かならず追う主要な技術 `TECHS`（dbt・dlt・Apache Iceberg など。「技術ウォッチ」の表の行） / `collect.mjs` 収集 / `generate.mjs` Workers AI で生成・描画 / `review.mjs` 生成した文を出典と照らす内容の確認（自動マージしてよいかの判定） / `auto-review.sh` 自動診断レポート）。AI には項目 ID と（照合用の）タイトルだけを返させ、リンクはスクリプトが収集した URL から差し込む。タイトルが一致しない参照は捨てる。リリースのステータス（GA / Public Preview など）と OSS の種別は AI ではなくスクリプトが原文の表記から判定する（`lib.mjs`）。Pickup は海外 3 本と国内 2 本の枠。項目をどの技術に振り分けるかも、AI ではなくスクリプトが決める（OSS のリリースは repo、それ以外は `TECHS` の正規表現）
+- `src/lib/weekly-html.ts`: Weekly の本文の HTML に、ビルド時に class を付ける（`` `GA` `` などのステータスを色付きのバッジに、表を `wk-table` に）。差し込むのは対応表にある固定の class 名だけ。Markdown の処理系（Sätteri）は rehype プラグインを使えないので、ページ側（`src/pages/weekly/[...slug].astro`）で `set:html` する
 
 ### 守ること
 - **CSP**（`public/_headers`）: インラインのスクリプト・スタイルは使わない（`style="..."` も不可）。スクリプトは `src/client/` に置き、Astro に外部ファイルとして出力させる。例外は実行されない構造化データ（`type="application/ld+json"`）だけで、必ず `jsonLd()` を通して出力する。外部の画像は `img-src` で許可したもしもアフィリエイトのバナー（`image.moshimo.com`・`i.moshimo.com`）だけ

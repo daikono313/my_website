@@ -72,6 +72,9 @@ export const safeText = (s) =>
     .replace(/[\[\]`|*_]/g, (c) => `\\${c}`)
     .trim();
 
+// Markdown のリンク先に書く URL。「|」「(」「)」・空白があると表やリンクの記法が壊れるので、パーセントエンコードする
+export const href = (u) => String(u).replace(/[|()\s]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+
 // frontmatter（プレーンテキストとして表示される値）用: 記法として解釈されうる記号を全角に置き換える
 export const plainLine = (s) =>
   String(s ?? "")

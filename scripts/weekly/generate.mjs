@@ -10,14 +10,22 @@
 // - AI の出力文字列は safeText で HTML・リンク・強調記法を無効化してから埋め込む
 // - 収集した本文は信頼しないデータとして区切って渡し、中の指示に従わないよう指示する
 // - リリースのステータス（GA / Public Preview など）と OSS のリリース種別は、AI に判断させずスクリプトが原文の表記から決める
+// - 「技術ウォッチ」に載せる技術と、項目をどの技術に振り分けるかは、スクリプトが決める（sources.mjs の TECHS）。AI は振り分けられた項目から要点を書くだけ
 import { readFileSync } from "node:fs";
-import { mmdd, safeText, plainLine, truncate, STATUS_ORDER, statusOf, releaseKind } from "./lib.mjs";
+import { mmdd, safeText, plainLine, truncate, href, STATUS_ORDER, statusOf, releaseKind } from "./lib.mjs";
+import { TECHS } from "./sources.mjs";
 
 const MODEL = "@cf/openai/gpt-oss-120b";
 const MAX_INPUT_CHARS = 120_000; // 無料枠（1日 10,000 Neurons）に十分収まる上限
 const data = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const { weekStart, weekEnd, items, coverage } = data;
 const byId = new Map(items.map((it) => [it.id, it]));
+// 項目ごとに、関係する主要技術（TECHS）を決める。OSS のリリースは repo から、それ以外はタイトル・本文の語から
+const techsOf = (it) => {
+  const text = `${it.title} ${it.text ?? ""}`;
+  return TECHS.filter((t) => (it.category === "oss" ? t.repos.includes(it.source) : t.match.test(text) && !t.not?.test(text))).map((t) => t.name);
+};
+const techById = new Map(items.map((it) => [it.id, techsOf(it)]));
 
 const mockIdx = process.argv.indexOf("--mock");
 const mock = mockIdx > 0 ? JSON.parse(readFileSync(process.argv[mockIdx + 1], "utf8")) : null;
@@ -42,15 +50,18 @@ const SCHEMA = `{
   "highlights": ["今週の注目ポイント。何が起きたか — なぜ重要か（各80字以内）。ちょうど3件"],
   "actions": [{ "text": "読者がやるべきこと（40字以内）", "reason": "理由・期限（60字以内）", "refs": [{ "id": "根拠の項目id", "title": "その項目の title" }] }],
   "trends": [{ "label": "トレンドの見出し（15字以内）", "text": "複数ベンダー・OSS の動きを結び付けた要点と、読者への示唆（100字以内）" }],
-  "platform": [{ "id": "項目id", "title": "その項目の title", "summary": "何が変わるか → 誰にどう効くか（80字以内）" }],
+  "tech_watch": [{ "tech": "技術名（items の tech に書かれた名前をそのまま）", "summary": "その技術の今週の動き（120字以内）", "refs": [{ "id": "根拠の項目id", "title": "その項目の title" }] }],
+  "platform": [{ "id": "項目id", "title": "その項目の title", "headline": "日本語の見出し（30字以内）", "summary": "何が変わるか → 誰にどう効くか（80字以内）" }],
   "oss": [{ "id": "項目id", "title": "その項目の title", "summary": "主な変更と注意点（80字以内）" }],
-  "ai": [{ "id": "項目id", "title": "その項目の title", "summary": "AI×データ基盤の観点での意味（80字以内）" }],
+  "ai": [{ "id": "項目id", "title": "その項目の title", "headline": "日本語の見出し（30字以内）", "summary": "AI×データ基盤の観点での意味（80字以内）" }],
   "reading_global": [{ "id": "region=global の blog の項目id", "title": "その項目の title", "why": "この記事から得られること（60字以内）" }],
   "reading_ja": [{ "id": "region=ja の blog の項目id", "title": "その項目の title", "why": "この記事から得られること（60字以内）" }],
   "tags": ["本文に登場する主な製品・OSS 名（最大8件）"]
 }
 
 選び方:
+- headline: 機能名・製品名は原文の表記のまま使い、何が起きたかを短く書く（例: 「Optima Clustering の自動キー選択」「Managed Iceberg テーブルを追加」）。ステータス（GA・Preview など）は別の列に出るので書かない。
+- tech_watch: items の tech に名前が出てくる技術ごとに 1 件（出てこない技術は書かない）。その技術のリリースの要点（破壊的変更・主な新機能）と、製品側の対応（例: Snowflake や Databricks の Iceberg 対応）や記事から分かる動きを、1〜2 文にまとめる。refs は根拠にした項目を最大 3 件で、tech にその技術名が書かれた項目だけを使う。tech に名前があっても、内容がその技術と関係ない項目は使わない。
 - platform: category=platform の項目から重要な順に最大20件。AI 関連の項目は ai に回す。
   - source ごとに最低1件は選ぶ（ai に回したものも数える）。件数の多い source だけで枠を埋めない。
   - ベンダーの製品発表ブログ（例: Google Cloud Data Analytics）はリリースノートと同等に扱う。
@@ -67,7 +78,7 @@ const SHARE = { platform: 0.4, oss: 0.15, ai: 0.05, "blog:global": 0.25, "blog:j
 function buildInput() {
   const key = (it) => (it.category === "blog" ? `blog:${it.region ?? "ja"}` : it.category);
   const line = (it, text) =>
-    JSON.stringify({ id: it.id, category: it.category, ...(it.region ? { region: it.region } : {}), source: it.source, date: mmdd(new Date(it.date)), title: it.title, text });
+    JSON.stringify({ id: it.id, category: it.category, ...(it.region ? { region: it.region } : {}), source: it.source, date: mmdd(new Date(it.date)), ...(techById.get(it.id).length ? { tech: techById.get(it.id) } : {}), title: it.title, text });
   const lines = [];
   for (const [k, group] of Map.groupBy(items, key)) {
     const budget = MAX_INPUT_CHARS * (SHARE[k] ?? 0.05);
@@ -136,7 +147,21 @@ const pick = (arr, cat) => {
   const seen = new Set();
   return (Array.isArray(arr) ? arr : []).map((x) => resolve(x, cat)).filter((x) => x && !seen.has(x.id) && seen.add(x.id));
 };
-const link = (it, label = it.title) => `[${safeText(label)}](${it.url})`;
+const link = (it, label = it.title) => `[${safeText(label)}](${href(it.url)})`;
+// 出典のリンク。リンクの文言は収集元の名前（同じ収集元が続くときは番号を付ける）
+const sourceLinks = (ids) => {
+  const count = new Map();
+  const links = ids.map((id) => {
+    const it = byId.get(id);
+    const n = (count.get(it.source) ?? 0) + 1;
+    count.set(it.source, n);
+    return link(it, n > 1 ? `${it.source} ${n}` : it.source);
+  });
+  return `（出典: ${links.join(" / ")}）`;
+};
+// ステータスや種別は、コードの記法で書く（Weekly のページでは色付きのバッジになる。src/lib/weekly-html.ts）
+const badge = (label) => `\`${label}\``;
+const byDateDesc = (a, b) => new Date(b.date) - new Date(a.date);
 const list = (arr) => (Array.isArray(arr) ? arr.map(safeText).filter(Boolean) : []);
 const yamlStr = (s) => JSON.stringify(String(s).replace(/\s+/g, " ").trim());
 
@@ -156,26 +181,72 @@ for (const h of highlights) md.push(`  - ${yamlStr(h)}`);
 md.push(`tags: [${tags.map(yamlStr).join(", ")}]`);
 md.push("---", "");
 
-md.push("## 今週のアクション");
+md.push("## 今週のアクション", "");
 // 出典の項目を確かめられないアクションは載せない
 const actions = (Array.isArray(out.actions) ? out.actions : [])
   .filter((a) => a?.text)
   .map((a) => ({ ...a, refs: pick(a.refs) }))
   .filter((a) => a.refs.length || console.error(`dropped action: ${a.text}（出典を確認できない）`))
   .slice(0, 5);
-if (actions.length === 0) md.push("- 今週は対応が必要な変更はありません");
-for (const a of actions) {
-  const refs = a.refs.map(({ id }) => `[出典](${byId.get(id).url})`);
-  md.push(`- **${safeText(a.text)}** — ${safeText(a.reason)}（${refs.join(" / ")}）`);
+// 種別は、出典の項目からスクリプトが決める（リリースノートはステータス、OSS・記事はその区分）
+const kindOf = (it) => (it.category === "oss" ? "OSS" : it.category === "blog" ? "記事" : statusOf(it));
+if (actions.length === 0) md.push("今週は対応が必要な変更はありません");
+else {
+  md.push("| 種別 | やること | 理由・期限 |", "|---|---|---|");
+  for (const a of actions) {
+    md.push(`| ${badge(kindOf(byId.get(a.refs[0].id)))} | **${safeText(a.text)}** | ${safeText(a.reason)}${sourceLinks(a.refs.map((x) => x.id))} |`);
+  }
 }
 md.push("");
 
-md.push("## トレンド");
+md.push("## トレンド", "");
 for (const t of (Array.isArray(out.trends) ? out.trends : []).slice(0, 3)) {
   const label = safeText(typeof t === "string" ? "" : t?.label);
   const text = safeText(typeof t === "string" ? t : t?.text);
   if (text) md.push(label ? `- **${label}**: ${text}` : `- ${text}`);
 }
+md.push("");
+
+md.push("## 技術ウォッチ", "");
+md.push("主要な OSS・技術ごとに、今週のリリースと、製品側の対応や記事から分かる動きをまとめています。追う技術と、項目の振り分けは、スクリプトが決めています（AI は振り分けていません）。", "");
+const watch = new Map((Array.isArray(out.tech_watch) ? out.tech_watch : []).map((w) => [norm(w?.tech), w]));
+const watchRows = [];
+const quiet = [];
+for (const t of TECHS) {
+  const cands = items.filter((it) => techById.get(it.id).includes(t.name)).sort(byDateDesc);
+  if (cands.length === 0) {
+    quiet.push(t.name);
+    continue;
+  }
+  // リリースは正式版を先に、新しい順に最大 3 件
+  const pre = (it) => releaseKind(it.title) === "プレリリース";
+  const releases = cands.filter((it) => it.category === "oss").sort((a, b) => pre(a) - pre(b) || byDateDesc(a, b));
+  const shown = releases.some((it) => !pre(it)) ? releases.filter((it) => !pre(it)) : releases; // 正式版があれば、プレリリースは並べない
+  const rel = shown.length ? shown.slice(0, 3).map((it) => link(it)).join(" / ") + (shown.length > 3 ? ` ほか ${shown.length - 3} 件` : "") : "—";
+  const w = watch.get(norm(t.name));
+  // 出典は、その技術に振り分けた項目だけを認める
+  const refs = pick(w?.refs).filter((x) => techById.get(x.id).includes(t.name)).slice(0, 3);
+  const summary = safeText(w?.summary);
+  if (summary && refs.length) watchRows.push(`| **${t.name}** | ${rel} | ${summary}${sourceLinks(refs.map((x) => x.id))} |`);
+  else {
+    // 安全網: AI が書かなかった・出典を確かめられなかった技術は、関連する項目を新しい順に最大 3 件、タイトルとリンクだけで載せる
+    console.error(`tech watch: ${t.name} は AI の要約がないため、関連する項目を見出しのみで追加`);
+    watchRows.push(`| **${t.name}** | ${rel} | （AI 要約なし）${cands.slice(0, 3).map((it) => link(it)).join(" / ")} |`);
+  }
+}
+if (watchRows.length) md.push("| 技術 | リリース | 今週の動き |", "|---|---|---|", ...watchRows, "");
+else md.push("今週は該当なし", "");
+if (quiet.length) md.push(`今週は動きなし: ${quiet.join("、")}`, "");
+
+md.push("## OSS リリース", "");
+const oss = pick(out.oss, ["oss"]);
+if (oss.length) {
+  md.push("| プロジェクト | 種別 | 主な変更 | 公開日 |", "|---|---|---|---|");
+  for (const x of oss) {
+    const it = byId.get(x.id);
+    md.push(`| ${link(it)} | ${badge(releaseKind(it.title))} | ${safeText(x.summary)} | ${mmdd(new Date(it.date))} |`);
+  }
+} else md.push("今週は該当なし");
 md.push("");
 
 md.push("## リリースノート（製品別）");
@@ -190,45 +261,42 @@ const ai = pick(out.ai);
 const MISSED_PER_SOURCE = 3;
 const covered = new Set([...platform, ...ai].map((x) => byId.get(x.id).source));
 const missed = Map.groupBy(
-  items.filter((it) => it.category === "platform" && !covered.has(it.source)).sort((a, b) => new Date(b.date) - new Date(a.date)),
+  items.filter((it) => it.category === "platform" && !covered.has(it.source)).sort(byDateDesc),
   (it) => it.source,
 );
 for (const [source, its] of missed) {
   for (const it of its.slice(0, MISSED_PER_SOURCE)) platform.push({ id: it.id, summary: "", fallback: true });
   console.error(`coverage: ${source} は AI が選ばなかったため ${Math.min(its.length, MISSED_PER_SOURCE)} 件を見出しのみで追加`);
 }
+// 見出しは日本語（AI）で、リンク先は収集した URL。AI が見出しを書かなかったときは原文のタイトルを使う
+const entry = (x) => {
+  const it = byId.get(x.id);
+  if (x.fallback) return `${link(it)}（AI 要約なし）`;
+  return `**${link(it, plainLine(x.headline) || it.title)}** — ${safeText(x.summary ?? x.why)}`;
+};
+const statusRank = (x) => STATUS_ORDER.indexOf(statusOf(byId.get(x.id)));
 const bySource = Map.groupBy(platform, (x) => byId.get(x.id).source);
 for (const [source, xs] of bySource) {
-  md.push(`### ${source}`, "");
-  const byStatus = Map.groupBy(xs, (x) => statusOf(byId.get(x.id)));
-  for (const status of STATUS_ORDER.filter((st) => byStatus.has(st))) {
-    md.push(`#### ${status}（${byStatus.get(status).length}件）`, "");
-    for (const x of byStatus.get(status)) {
-      const it = byId.get(x.id);
-      const summary = x.fallback ? "（AI 要約なし）" : safeText(x.summary);
-      md.push(`- ${link(it)}（${mmdd(new Date(it.date))}）: ${summary}`);
-    }
-    md.push("");
+  md.push(`### ${source}`, "", "| ステータス | 変更点 | 日付 |", "|---|---|---|");
+  // 対応が要るもの（非推奨・廃止 → 今後の変更 → 変更）を上に、同じステータスの中は日付順
+  for (const x of xs.toSorted((a, b) => statusRank(a) - statusRank(b) || new Date(byId.get(a.id).date) - new Date(byId.get(b.id).date))) {
+    const it = byId.get(x.id);
+    md.push(`| ${badge(statusOf(it))} | ${entry(x)} | ${mmdd(new Date(it.date))} |`);
   }
+  md.push("");
 }
 if (platform.length === 0) md.push("今週は該当なし", "");
 
-md.push("## OSS リリース");
-const oss = pick(out.oss, ["oss"]);
-if (oss.length) {
-  md.push("| プロジェクト | 種別 | 公開日 | 主な変更 |", "|---|---|---|---|");
-  for (const x of oss) {
-    const it = byId.get(x.id);
-    md.push(`| ${link(it)} | ${releaseKind(it.title)} | ${mmdd(new Date(it.date))} | ${safeText(x.summary)} |`);
-  }
-} else md.push("今週は該当なし");
-md.push("");
-
-md.push("## AI × データ");
+md.push("## AI × データ", "");
 if (ai.length === 0) md.push("今週は該当なし");
-for (const x of ai) {
-  const it = byId.get(x.id);
-  md.push(`- ${link(it)}（${safeText(it.source)}、${mmdd(new Date(it.date))}）: ${safeText(x.summary)}`);
+else {
+  md.push("| 提供元 | 変更点 | 日付 |", "|---|---|---|");
+  for (const x of ai) {
+    const it = byId.get(x.id);
+    // リリースノートの項目だけ、ステータスを添える（表記がないものは付けない）
+    const status = it.category === "platform" && statusOf(it) !== "Other News" ? ` ${badge(statusOf(it))}` : "";
+    md.push(`| ${safeText(it.source)}${status} | ${entry(x)} | ${mmdd(new Date(it.date))} |`);
+  }
 }
 md.push("");
 

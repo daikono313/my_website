@@ -6,6 +6,7 @@ import { profile } from "../../data/profile";
 import { getWeeklies, fmtDate, fmtPeriod, type WeeklyEntry } from "../../lib/posts";
 import { render } from "astro:content";
 import { articleLd } from "../../lib/seo";
+import { decorateWeeklyHtml } from "../../lib/weekly-html";
 
 export async function getStaticPaths() {
   const weeklies = await getWeeklies(); // 新しい順
@@ -16,7 +17,11 @@ export async function getStaticPaths() {
 }
 
 const { weekly, newer, older } = Astro.props as { weekly: WeeklyEntry; newer?: WeeklyEntry; older?: WeeklyEntry };
-const { Content } = await render(weekly);
+const { Content, headings } = await render(weekly);
+// 節（## の見出し）へのリンク。長いレポートの中を移動しやすくする
+const sections = headings.filter((h) => h.depth === 2);
+// 本文は、Markdown から作られた HTML に class を付けてから出す（ステータスのバッジと表の体裁。src/lib/weekly-html.ts）
+const html = weekly.rendered?.html ? decorateWeeklyHtml(weekly.rendered.html) : null;
 const d = weekly.data;
 const ld = articleLd(Astro.site!, {
   url: new URL(Astro.url.pathname, Astro.site),
@@ -36,9 +41,14 @@ const ld = articleLd(Astro.site!, {
     <h2>今週の注目ポイント</h2>
     <ul class="highlights">{d.highlights.map((h) => <li>{h}</li>)}</ul>
   </aside>
-  <article class="prose">
-    <Content />
-  </article>
+  {
+    sections.length >= 3 && (
+      <nav class="section-nav" aria-label="このレポートの節">
+        {sections.map((h) => <a href={`#${h.slug}`}>{h.text}</a>)}
+      </nav>
+    )
+  }
+  {html ? <article class="prose weekly-note" set:html={html} /> : <article class="prose weekly-note"><Content /></article>}
   <nav class="pager" aria-label="前後のレポート">
     {older ? <a href={`/weekly/${older.id}/`}>← {older.data.title}</a> : <span />}
     {newer ? <a href={`/weekly/${newer.id}/`}>{newer.data.title} →</a> : <span />}
