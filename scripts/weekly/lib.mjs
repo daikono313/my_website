@@ -72,6 +72,17 @@ export const safeText = (s) =>
     .replace(/[\[\]`|*_]/g, (c) => `\\${c}`)
     .trim();
 
+// 広告（アフィリエイト）リンクのドメイン。src/styles/global.css の PR ラベルの ASP ドメイン一覧と合わせる
+// リンク切れの確認（validate-weekly.mjs）と内容の確認（review.mjs）は、広告リンクにアクセスしない・出典として扱わない
+export const AD_HOSTS = ["px.a8.net", "rpx.a8.net", "af.moshimo.com", "c.af.moshimo.com", "hb.afl.rakuten.co.jp", "ck.jp.ap.valuecommerce.com", "amzn.to"];
+export const isAd = (l) => {
+  try {
+    return AD_HOSTS.includes(new URL(l).hostname);
+  } catch {
+    return false;
+  }
+};
+
 // Markdown のリンク先に書く URL。「|」「(」「)」・空白があると表やリンクの記法が壊れるので、パーセントエンコードする
 export const href = (u) => String(u).replace(/[|()\s]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
 

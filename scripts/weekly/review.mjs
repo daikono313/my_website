@@ -13,7 +13,7 @@
 // - 確認できないとき・指摘があるときは、通さない側に倒す（自動マージしない）
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { safeText, truncate, href } from "./lib.mjs";
+import { safeText, truncate, href, isAd } from "./lib.mjs";
 
 const MODEL = "@cf/openai/gpt-oss-120b";
 const MAX_SOURCE_CHARS = 80_000; // 生成（generate.mjs）と合わせて、無料枠（1日 10,000 Neurons）に収まる上限
@@ -63,6 +63,11 @@ export function extractClaims(md, items) {
     const isRow = line.startsWith("|") && !isSeparator(line) && !isSeparator(lines[i + 1]);
     const isItem = /^(-|\d+\.)\s+/.test(line) || isRow;
     if (!isItem || line.includes("（AI 要約なし）") || /^- 今週は対応が必要な変更はありません$/.test(line)) return;
+    // 関連書籍（広告）は、スクリプトが決まった一覧から入れたもので、AI の文ではない。確認の対象にしない
+    if (section === "関連書籍") {
+      for (const m of line.matchAll(LINK)) if (!isAd(m[2])) unknownUrls.push(m[2]);
+      return;
+    }
     const ids = [];
     for (const m of line.matchAll(LINK)) {
       const hit = byUrl.get(m[2]);

@@ -3,6 +3,7 @@
 // 使い方: node scripts/validate-weekly.mjs src/content/weekly/2026-10-12.md [--check-links]
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
+import { isAd } from "./weekly/lib.mjs";
 
 const file = process.argv[2];
 const checkLinks = process.argv.includes("--check-links");
@@ -46,15 +47,7 @@ for (const h of ["## 今週のアクション", "## トレンド", "## 技術ウ
 
 // リンク到達性
 // 広告（アフィリエイト）リンクにはアクセスしない。機械的なアクセスが不正なクリックとして数えられるおそれがあるため
-// （src/styles/global.css の PR ラベルの ASP ドメイン一覧と合わせる）
-const AD_HOSTS = ["px.a8.net", "rpx.a8.net", "af.moshimo.com", "c.af.moshimo.com", "hb.afl.rakuten.co.jp", "ck.jp.ap.valuecommerce.com", "amzn.to"];
-const isAd = (l) => {
-  try {
-    return AD_HOSTS.includes(new URL(l).hostname);
-  } catch {
-    return false;
-  }
-};
+// （広告のドメインの一覧は scripts/weekly/lib.mjs の AD_HOSTS）
 if (checkLinks) {
   const uniq = [...new Set(links.filter((l) => l.startsWith("https://") && !isAd(l)))];
   const results = await Promise.all(

@@ -10,10 +10,12 @@
 // - AI の出力文字列は safeText で HTML・リンク・強調記法を無効化してから埋め込む
 // - 収集した本文は信頼しないデータとして区切って渡し、中の指示に従わないよう指示する
 // - リリースのステータス（GA / Public Preview など）と OSS のリリース種別は、AI に判断させずスクリプトが原文の表記から決める
+// - 末尾の「関連書籍」（広告）は AI に書かせない。books.mjs の一覧からスクリプトが 1 冊を選び、発行された URL をそのまま入れる
 // - 「技術ウォッチ」に載せる技術と、項目をどの技術に振り分けるかは、スクリプトが決める（sources.mjs の TECHS）。AI は振り分けられた項目から要点を書くだけ
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { mmdd, safeText, plainLine, truncate, href, STATUS_ORDER, statusOf, releaseKind } from "./lib.mjs";
 import { TECHS } from "./sources.mjs";
+import { BOOKS, pickBook, bookLine } from "./books.mjs";
 
 const MODEL = "@cf/openai/gpt-oss-120b";
 const MAX_INPUT_CHARS = 120_000; // 無料枠（1日 10,000 Neurons）に十分収まる上限
@@ -317,5 +319,17 @@ for (const [label, xs] of [
   });
 }
 md.push("");
+
+// 関連書籍（広告）。AI には書かせず、books.mjs の一覧からスクリプトが 1 冊を選ぶ
+// 直近 3 号に載せた本は外す。その週に選んだ項目のタイトルと関係が深い本を優先する
+const weeklyDir = new URL("../../src/content/weekly/", import.meta.url);
+const recentUrls = (existsSync(weeklyDir) ? readdirSync(weeklyDir) : [])
+  .filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f) && f.slice(0, 10) < weekStart)
+  .sort()
+  .slice(-3)
+  .flatMap((f) => BOOKS.filter((b) => readFileSync(new URL(f, weeklyDir), "utf8").includes(b.url)).map((b) => b.url));
+const shownTitles = [...platform, ...ai, ...oss, ...pick(out.reading_global, ["blog"]), ...pick(out.reading_ja, ["blog"])].map((x) => byId.get(x.id).title);
+const book = pickBook({ weekStart, texts: shownTitles, recentUrls });
+md.push("## 関連書籍", "", bookLine(book, safeText), "");
 
 process.stdout.write(md.join("\n"));
