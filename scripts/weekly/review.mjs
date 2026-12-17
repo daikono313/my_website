@@ -26,7 +26,7 @@ const outPath = opt("--out");
 const mockPath = opt("--mock");
 
 // ---- 確認する文を Markdown から取り出す（純粋な処理。テストしやすいように関数にしている） ----
-const unescape = (s) => s.replace(/\\([\[\]`|*_])/g, "$1");
+const unescape = (s) => s.replace(/\\([\\\[\]`|*_])/g, "$1");
 const LINK = /\[((?:\\.|[^\]\\])*)\]\((https:\/\/[^)\s]+)\)/g;
 
 export function extractClaims(md, items) {

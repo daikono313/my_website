@@ -274,7 +274,8 @@ for (const [source, its] of missed) {
 const entry = (x) => {
   const it = byId.get(x.id);
   if (x.fallback) return `${link(it)}（AI 要約なし）`;
-  return `**${link(it, plainLine(x.headline) || it.title)}** — ${safeText(x.summary ?? x.why)}`;
+  // 無害化は link の中の safeText が行う（plainLine は「_」を空白に変えるので、streaming_batch_id のような名前が壊れる）
+  return `**${link(it, String(x.headline ?? "").trim() || it.title)}** — ${safeText(x.summary ?? x.why)}`;
 };
 const statusRank = (x) => STATUS_ORDER.indexOf(statusOf(byId.get(x.id)));
 const bySource = Map.groupBy(platform, (x) => byId.get(x.id).source);

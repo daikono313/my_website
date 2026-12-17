@@ -163,4 +163,5 @@ node -e 'import("./scripts/weekly/books.mjs").then(async (m) => { const fs = awa
 3. `git push -u origin weekly/<weekStart>`
 4. PR テンプレートに沿って PR を作る（タイトル: `weekly: <weekStart>週のテックレポート`）。本文に、確認してほしい点（判断に迷った項目）があれば書く。
 5. 診断レポートを PR にコメントする。
-6. マージ: Weekly の PR は、内容を確認したうえで自動でマージしてよい（ユーザーの方針。`CLAUDE.md` の「運用」）。一次情報と照らして書いた内容に判断に迷った項目がなく、PR の変更が `src/content/weekly/<weekStart>.md` だけで、CI（`build-and-scan`）が通っていれば、`gh pr merge --squash` でマージする。判断に迷った項目があるときはマージせず、ユーザーに確認する。
+6. 再確認: 自動生成の PR に内容の確認（AI）の指摘が出ていて直したときは、push したあとに、別のエージェントへ「文と出典」だけを渡して、すべての文を出典と突き合わせさせる（`scripts/weekly/review.mjs` の `extractClaims`・`buildInput` で入力を作れる）。指摘が残れば、直して再度確認する。
+7. マージ: Weekly の PR は、内容を確認したうえで自動でマージしてよい（ユーザーの方針。`CLAUDE.md` の「運用」）。一次情報と照らして書いた内容に判断に迷った項目がなく、PR の変更が `src/content/weekly/<weekStart>.md` だけで、CI（`build-and-scan`）が通っていれば、`gh pr merge --squash` でマージする。判断に迷った項目があるときはマージせず、ユーザーに確認する。

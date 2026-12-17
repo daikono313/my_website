@@ -69,7 +69,7 @@ export const safeText = (s) =>
   String(s ?? "")
     .replace(/\s+/g, " ")
     .replace(/[<>]/g, (c) => (c === "<" ? "＜" : "＞"))
-    .replace(/[\[\]`|*_]/g, (c) => `\\${c}`)
+    .replace(/[\\\[\]`|*_]/g, (c) => `\\${c}`) // 「\」も対象にする（しないと、入力の「\]」が「\\]」になり、エスケープが外れる）
     .trim();
 
 // 広告（アフィリエイト）リンクのドメイン。src/styles/global.css の PR ラベルの ASP ドメイン一覧と合わせる
