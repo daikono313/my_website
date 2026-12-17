@@ -9,7 +9,7 @@
 
 - GitHub アカウントは daikono313（git/gh とも自動切替済み）。
 - **push / PR 作成前に必ず `/prepush-security-review` を実行する**。pre-push hook が `.security-review/<SHA>.md` の `Verdict: PASS` を要求する。PR 作成後はレポートを PR コメントに投稿する。
-- **マージは人が行う。例外は Weekly Tech Note の PR だけ**（`weekly/<weekStart>` ブランチで、変更が `src/content/weekly/<weekStart>.md` だけのもの）。内容を確認したうえで、CI が通れば自動でマージしてよい（2026-12-13 にユーザーが決めた方針）。
+- **マージは人が行う。例外は Weekly Tech Note の PR だけ**（`weekly/<weekStart>` ブランチで、変更が `src/content/weekly/<weekStart>.md` だけのもの）。内容を確認したうえで、CI が通れば自動でマージしてよい（2026-12-13 にユーザーが決めた方針）。内容の確認（AI）の指摘が出て残っている PR は、Claude が直す → push → 別のエージェントで再確認 → 問題がなければマージ、まで行ってよい（人の承認は不要。2026-12-17 の方針）。
 - リリースフロー: docs/RELEASE.md
 
 ## サイト構成
@@ -34,7 +34,7 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 | 置き場所 | 内容 | 追加方法 |
 |---|---|---|
 | `src/content/articles/*.md` | 技術記事。frontmatter の `summary`（要点）・`faq`・`updated` は任意で、要点ボックス・よくある質問・構造化データになる | 手で書いて PR。書き方は skill `seo-aio-article`（SEO・AIO） |
-| `src/content/weekly/<weekStart>.md` | Weekly Tech Note | 毎週月曜に GitHub Actions + Workers AI が自動生成して PR → 内容の確認（AI）で指摘がなく CI が通れば自動でマージしてデプロイ。指摘があるとき・確認できなかったときは PR を残し、人が確認してマージ。手動で作り直すときは skill `weekly-tech-report` |
+| `src/content/weekly/<weekStart>.md` | Weekly Tech Note | 毎週月曜に GitHub Actions + Workers AI が自動生成して PR → 内容の確認（AI）で指摘がなく CI が通れば自動でマージしてデプロイ。指摘があるとき・確認できなかったときは PR を残し、Claude（または人）が直して再確認してからマージ。手動で作り直すときは skill `weekly-tech-report` |
 | `src/content.config.ts` | 上記2つの frontmatter スキーマ | |
 | `src/data/profile.ts` | プロフィール・スキル・強調するリポジトリ | 手で編集 |
 | `src/lib/github.ts` | GitHub 統計（ビルド時に API から取得。公開リポジトリのみ） | |
