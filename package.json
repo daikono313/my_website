@@ -25,6 +25,9 @@
     "miniflare": {
       "undici": "7.30.1",
       "ws": "8.23.2"
+    },
+    "svgo": {
+      "css-select": "7.0.0"
     }
   }
 }
