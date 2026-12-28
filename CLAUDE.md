@@ -10,6 +10,7 @@
 - GitHub アカウントは daikono313（git/gh とも自動切替済み）。
 - **push / PR 作成前に必ず `/prepush-security-review` を実行する**。pre-push hook が `.security-review/<SHA>.md` の `Verdict: PASS` を要求する。PR 作成後はレポートを PR コメントに投稿する。
 - **マージは人が行う。例外は Weekly Tech Note の PR だけ**（`weekly/<weekStart>` ブランチで、変更が `src/content/weekly/<weekStart>.md` だけのもの）。内容を確認したうえで、CI が通れば自動でマージしてよい（2026-12-13 にユーザーが決めた方針）。内容の確認（AI）の指摘が出て残っている PR は、Claude が直す → push → 別のエージェントで再確認 → 問題がなければマージ、まで行ってよい（人の承認は不要。2026-12-17 の方針）。
+- 依存パッケージの脆弱性: `.github/workflows/audit-fix.yml` が毎日 `npm audit` を調べる。lock ファイルの更新だけで直せるものは、`fix/npm-audit-auto` ブランチで PR を自動で作る（マージは人が行う）。high 以上が自動で直せないときは Issue を作る（この状態では検査が失敗し、デプロイと Weekly が止まる）。そのときは `package.json` の `overrides` で、修正済みの版が入る組み合わせに固定する（例: #44、#55）
 - リリースフロー: docs/RELEASE.md
 
 ## サイト構成

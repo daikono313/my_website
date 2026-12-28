@@ -23,6 +23,16 @@
 - 自動マージを一時的に止めたいとき: Actions 画面から手動実行し、`automerge` をオフにする（schedule の実行は常に自動マージの対象）。恒久的に止めるときは、`weekly-report.yml` の「Auto-merge and deploy」のステップを外す
 - 内容の確認（AI）は生成と同じモデルによる確認で、項目の選び方の良し悪しと、収集した本文にない誤りは見ていない。公開後に誤りを見つけたら、PR で直すか `git revert` する
 
+## 依存パッケージの脆弱性
+| # | 実施内容 | 担保する仕組み |
+|---|----------|----------------|
+| 1 | 毎日 04:37 JST に `audit-fix.yml` が `npm audit` を調べ、`npm audit fix --package-lock-only` を試す（パッケージはインストールしない） | GitHub Actions（schedule）。手動実行は Actions 画面から |
+| 2 | lock ファイルの更新だけで直せたら、`fix/npm-audit-auto` ブランチで PR を作る（開いている PR があれば更新する）。CI（`build-and-scan`・Preview）で確かめ、人がマージする | `scripts/audit-fix.mjs`、ブランチ保護 |
+| 3 | high 以上が自動では直せずに残ったら、Issue を作る。この状態では `security-scan` の `npm audit (high+)` が失敗し、デプロイと Weekly の生成が止まる。`package.json` の `overrides` で、修正済みの版が入る組み合わせに固定する（例: #44、#55）。`npm audit fix --force` はそのまま使わない | Issue（high 以上の報告がなくなると自動で閉じる） |
+
+- 無料枠: 公開リポジトリの GitHub Actions だけを使う（追加のサービスなし）
+- 検査の基準（high 以上で失敗）は、このワークフローでは変えない
+
 ## 初回セットアップ
 - `npm install`（`prepare` で `core.hooksPath=.githooks` を設定）
 - GitHub Secrets: `CLOUDFLARE_API_TOKEN`（Edit Cloudflare Workers テンプレート）、`CLOUDFLARE_ACCOUNT_ID`

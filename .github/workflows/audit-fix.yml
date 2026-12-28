@@ -1,0 +1,99 @@
+name: Dependency audit
+
+# 依存パッケージの脆弱性を毎日調べる。
+# - lock ファイルの更新だけで直せるもの → 直して PR を作る（マージは人が行う）
+# - high 以上が自動では直せずに残るもの → Issue を作って知らせる（検査が失敗してデプロイと Weekly が止まる状態）
+# パッケージはインストールしない（書き込み権限のあるジョブで、第三者のコードを実行しない）。ビルドと検査は PR の CI が確かめる
+on:
+  schedule:
+    - cron: "37 19 * * *" # 毎日 04:37 JST（06:00 JST の定期デプロイより前）
+  workflow_dispatch:
+
+concurrency:
+  group: audit-fix
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # fix/npm-audit-auto ブランチの push
+      pull-requests: write # PR の作成・更新
+      issues: write # 自動で直せないときの Issue
+      actions: write # bot が作った PR の CI は「承認待ち」になるため、このワークフローで承認する
+    env:
+      BRANCH: fix/npm-audit-auto
+      ISSUE_TITLE: "npm audit: 自動で直せない脆弱性（high 以上）があります"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Audit and fix (lock file only)
+        id: audit
+        run: |
+          result=$(node scripts/audit-fix.mjs --out "$RUNNER_TEMP/audit")
+          case "$result" in none | pr | issue) ;; *) echo "unexpected result: $result"; exit 1 ;; esac
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update PR
+        if: steps.audit.outputs.result == 'pr'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # 変更は package-lock.json だけであること
+          changed=$(git status --porcelain | awk '{print $2}')
+          [ "$changed" = "package-lock.json" ] || { echo "想定外の変更: $changed"; exit 1; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git commit -am "fix(deps): npm audit fix で依存パッケージの脆弱性を直す（自動）"
+          number=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          # 同じ内容の PR がすでに開いていれば、何もしない（毎日コメントや CI を増やさない）
+          if [ -n "$number" ] && git fetch -q origin "$BRANCH" && git diff --quiet FETCH_HEAD HEAD; then
+            echo "PR #$number は最新のため、何もしない"; exit 0
+          fi
+          # このブランチは、このワークフローだけが使う。main が進んだとき・報告が増えたときは、作り直して上書きする
+          git push --force origin "$BRANCH"
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --body-file "$RUNNER_TEMP/audit/body.md"
+            gh pr comment "$number" --body "🔄 最新の main と npm audit の結果で、ブランチを作り直しました（本文も更新しています）。"
+          else
+            gh pr create --base main --head "$BRANCH" --title "fix(deps): npm audit fix で依存パッケージの脆弱性を直す（自動）" --body-file "$RUNNER_TEMP/audit/body.md"
+          fi
+          # bot（github-actions）が作った PR の pull_request CI は承認待ちで止まるので、このブランチの分だけ承認する
+          for i in $(seq 1 12); do
+            run_id=$(gh run list --workflow ci.yml --branch "$BRANCH" --event pull_request --json databaseId,status,conclusion \
+              --jq '[.[] | select(.status == "action_required" or .status == "waiting" or .conclusion == "action_required")][0].databaseId // empty')
+            [ -n "$run_id" ] && break
+            sleep 10
+          done
+          if [ -n "${run_id:-}" ] && gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/approve"; then
+            echo "approved CI run $run_id"
+          else
+            echo "::warning::CI の承認待ちの実行が見つからなかった。PR の CI が動いていなければ、Actions 画面で「Approve and run」を押す"
+          fi
+
+      - name: Open issue (cannot fix automatically)
+        if: steps.audit.outputs.result == 'issue'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          number=$(gh issue list --state open --limit 100 --json number,title | jq -r --arg t "$ISSUE_TITLE" '[.[] | select(.title == $t)][0].number // empty')
+          if [ -n "$number" ]; then
+            echo "Issue #$number がすでに開いているため、新しく作らない"
+          else
+            gh issue create --title "$ISSUE_TITLE" --body-file "$RUNNER_TEMP/audit/body.md"
+          fi
+
+      - name: Close issue (resolved)
+        if: steps.audit.outputs.result != 'issue'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          number=$(gh issue list --state open --limit 100 --json number,title | jq -r --arg t "$ISSUE_TITLE" '[.[] | select(.title == $t)][0].number // empty')
+          [ -z "$number" ] || gh issue close "$number" --comment "high 以上の脆弱性の報告がなくなったので、閉じます。"
