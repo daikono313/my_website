@@ -99,13 +99,14 @@ export const SOURCES = [
 
 // 毎週かならず追う主要な技術（「技術ウォッチ」の表の行。この順に並ぶ）
 // repos: その技術のリリースとして表に並べる OSS（SOURCES の github-releases の repo）
-// match: タイトル・本文がこの正規表現に一致する項目を、その技術の「関連する動き」の候補にする（製品リリースノート・ブログも対象）
+// match: この正規表現が、タイトルに一致するか、本文に 2 回以上一致する項目を、その技術の「関連する動き」の候補にする（製品リリースノート・ブログも対象）
+//        本文に 1 回出るだけの項目は候補にしない（対応エンジンの列挙や、例として名前が出ただけの記事を拾わないため。techsOf を参照）
 // not: match に一致しても、これに一致する項目は候補から外す（同じ略語の別物を除く）
 export const TECHS = [
   { name: "dbt", repos: ["dbt-labs/dbt"], match: /\bdbt\b/i },
   // 「DLT」は Databricks の Delta Live Tables の略でもあるので、Databricks の文脈のものは外す
   { name: "dlt", repos: ["dlt-hub/dlt"], match: /\bdlt\b|dlthub|dlt-hub/i, not: /delta live tables|databricks|lakeflow/i },
-  { name: "Apache Iceberg", repos: ["apache/iceberg", "apache/iceberg-python", "apache/iceberg-rust", "apache/polaris"], match: /iceberg|\bpolaris\b/i },
+  { name: "Apache Iceberg", repos: ["apache/iceberg", "apache/iceberg-python", "apache/iceberg-rust", "apache/polaris"], match: /iceberg|\bpolaris\b|\bs3 tables\b/i },
   { name: "Delta Lake", repos: ["delta-io/delta"], match: /delta lake|delta table|delta sharing|delta-io/i },
   { name: "DuckDB", repos: ["duckdb/duckdb"], match: /duckdb|motherduck|ducklake/i },
   { name: "Apache Spark", repos: ["apache/spark"], match: /\bspark\b|pyspark/i },
@@ -115,3 +116,18 @@ export const TECHS = [
   { name: "Polars", repos: ["pola-rs/polars"], match: /\bpolars\b/i },
   { name: "Apache Arrow", repos: ["apache/arrow"], match: /apache arrow|\barrow flight\b|pyarrow|\badbc\b/i },
 ];
+
+// 項目ごとに、関係する主要技術（TECHS の name）を決める。AI には振り分けさせない
+// - OSS のリリース: repo で決める
+// - それ以外: 技術の語が、タイトルにあるか、本文に 2 回以上出るとき。本文に 1 回出るだけでは振り分けない
+const MIN_TEXT_MENTIONS = 2;
+const count = (re, s) => (s.match(new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`)) ?? []).length;
+export function techsOf(it) {
+  const title = it.title ?? "";
+  const text = it.text ?? "";
+  return TECHS.filter((t) => {
+    if (it.category === "oss") return t.repos.includes(it.source);
+    if (t.not?.test(`${title} ${text}`)) return false;
+    return t.match.test(title) || count(t.match, text) >= MIN_TEXT_MENTIONS;
+  }).map((t) => t.name);
+}
