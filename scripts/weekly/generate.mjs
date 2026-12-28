@@ -14,7 +14,7 @@
 // - 「技術ウォッチ」に載せる技術と、項目をどの技術に振り分けるかは、スクリプトが決める（sources.mjs の TECHS）。AI は振り分けられた項目から要点を書くだけ
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { mmdd, safeText, plainLine, truncate, href, STATUS_ORDER, statusOf, releaseKind } from "./lib.mjs";
-import { TECHS } from "./sources.mjs";
+import { TECHS, techsOf } from "./sources.mjs";
 import { BOOKS, pickBook, bookLine } from "./books.mjs";
 
 const MODEL = "@cf/openai/gpt-oss-120b";
@@ -22,11 +22,7 @@ const MAX_INPUT_CHARS = 120_000; // 無料枠（1日 10,000 Neurons）に十分�
 const data = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const { weekStart, weekEnd, items, coverage } = data;
 const byId = new Map(items.map((it) => [it.id, it]));
-// 項目ごとに、関係する主要技術（TECHS）を決める。OSS のリリースは repo から、それ以外はタイトル・本文の語から
-const techsOf = (it) => {
-  const text = `${it.title} ${it.text ?? ""}`;
-  return TECHS.filter((t) => (it.category === "oss" ? t.repos.includes(it.source) : t.match.test(text) && !t.not?.test(text))).map((t) => t.name);
-};
+// 項目ごとに、関係する主要技術（TECHS）を決める（sources.mjs の techsOf）
 const techById = new Map(items.map((it) => [it.id, techsOf(it)]));
 
 const mockIdx = process.argv.indexOf("--mock");
