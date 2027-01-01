@@ -6,7 +6,7 @@ import { getWeeklies } from "../../lib/posts";
 import { getTagPages, getTimelines, isIndexableTagPage, weekCount } from "../../lib/watch";
 import { collectionLd } from "../../lib/seo";
 
-// タグの一覧。各タグのページ（/tags/<slug>/）への入口。
+// Topics（製品・技術の一覧。URL は /tags/）。各ページ（/tags/<slug>/）への入口。
 // 上に、毎週追っている技術の「技術 × 週」の濃淡の表（どの技術がいつ動いたか）を置く
 const pages = (await getTagPages()).sort((a, b) => b.posts.length - a.posts.length || a.name.localeCompare(b.name));
 const tagged = pages.filter((p) => p.posts.length > 0);
@@ -27,18 +27,18 @@ const level = (n: number) => (n === 0 ? 0 : n === 1 ? 1 : n === 2 ? 2 : n <= 4 ?
 const tip = (name: string, c: (typeof rows)[number]["counts"][number]) =>
   `${name}・${md(c.week.data.weekStart)} の週: ${c.n === 0 ? "動きなし" : [c.releases && `リリース ${c.releases} 件`, c.note && "動きの要約あり"].filter(Boolean).join("、")}`;
 
-const description = `${profile.name} の技術記事と Weekly Tech Note を、タグ（製品・技術の名前）ごとに探せる一覧。dbt・Apache Iceberg・DuckDB など、毎週追っている技術の動きの量も週ごとに見られます。`;
+const description = `製品・技術ごとに、最近の動きと記事をまとめたページ。dbt・Apache Iceberg・DuckDB など、毎週追っている技術の動きの量を週ごとに見られ、${profile.name} の技術記事と Weekly Tech Note を製品・技術の名前から探せます。`;
 const ld = collectionLd(Astro.site!, {
   url: new URL(Astro.url.pathname, Astro.site),
-  name: `Tags｜${profile.name}`,
+  name: `Topics｜${profile.name}`,
   description,
   items: pages.filter(isIndexableTagPage).map((p) => ({ url: `/tags/${p.slug}/`, name: p.name })),
 });
 ---
 
-<Base title={`Tags（タグ別の一覧と、技術ごとの動き）— ${profile.name}`} description={description} structuredData={[ld]} breadcrumb={[{ name: "Home", path: "/" }, { name: "Tags", path: "/tags/" }]}>
-  <PageHeader title="Tags">
-    <span>製品・技術の名前ごとに、記事と Weekly Tech Note を探せます</span>
+<Base title={`Topics（製品・技術ごとの動きと記事）— ${profile.name}`} description={description} structuredData={[ld]} breadcrumb={[{ name: "Home", path: "/" }, { name: "Topics", path: "/tags/" }]}>
+  <PageHeader title="Topics">
+    <span>製品・技術ごとに、最近の動きと記事をまとめています</span>
   </PageHeader>
   {rows.length > 0 && (
     <section aria-labelledby="tags-watch">
@@ -73,7 +73,7 @@ const ld = collectionLd(Astro.site!, {
     </section>
   )}
   <section aria-labelledby="tags-all">
-    <h2 id="tags-all">All tags</h2>
+    <h2 id="tags-all">All topics</h2>
     <div class="tag-filter">
       {tagged.map((p) => <a class="tag-chip" href={`/tags/${p.slug}/`}>{p.name} <span>{p.posts.length}</span></a>)}
     </div>

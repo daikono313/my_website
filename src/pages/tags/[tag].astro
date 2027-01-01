@@ -42,7 +42,7 @@ const ld = collectionLd(Astro.site!, {
   description={description}
   noindex={!isIndexableTagPage(page)}
   structuredData={[ld]}
-  breadcrumb={[{ name: "Home", path: "/" }, { name: "Tags", path: "/tags/" }, { name, path }]}
+  breadcrumb={[{ name: "Home", path: "/" }, { name: "Topics", path: "/tags/" }, { name, path }]}
 >
   <PageHeader title={name}>
     <span>{counts.join(" · ")}</span>
@@ -85,5 +85,5 @@ const ld = collectionLd(Astro.site!, {
       <PostList posts={weeklies} empty="" />
     </section>
   )}
-  <p class="more"><a href="/tags/">すべてのタグを見る →</a></p>
+  <p class="more"><a href="/tags/">すべての製品・技術を見る →</a></p>
 </Base>
