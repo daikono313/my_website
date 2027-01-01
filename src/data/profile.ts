@@ -33,3 +33,10 @@ export const featuredRepos: string[] = ["dbt-bigquery-semantic-graph", "auto_cre
 export const repoArticles: Record<string, string> = {
   "dbt-bigquery-semantic-graph": "dbt-bigquery-semantic-graph",
 };
+
+// 問い合わせで受け付けている内容（トップと Contact に出す）
+export const contactTopics: string[] = [
+  "データ基盤の設計・構築・運用に関するお仕事のご相談",
+  "記事や Weekly Tech Note の内容についての質問、誤りのご指摘",
+  "公開している OSS（dbt-bigquery-semantic-graph など）についての質問",
+];

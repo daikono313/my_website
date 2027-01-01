@@ -1,7 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 import PageHeader from "../../components/PageHeader.astro";
-import { profile } from "../../data/profile";
+import { profile, contactTopics } from "../../data/profile";
 import { contactPageLd } from "../../lib/seo";
 
 // Turnstile のサイトキー（公開値。GitHub Variables の TURNSTILE_SITE_KEY からビルド時に渡す）
@@ -15,6 +15,10 @@ const description = `${profile.name}（${profile.titleJa}）への問い合わ�
     <span>お仕事のご相談・記事へのご意見などはこちらからどうぞ</span>
   </PageHeader>
   <section>
+    <p class="contact-lead">次のようなご相談・ご連絡を受け付けています。</p>
+    <ul class="contact-topics">
+      {contactTopics.map((t) => <li>{t}</li>)}
+    </ul>
     <p id="contact-status" class="contact-status" role="status" aria-live="polite"></p>
     {!siteKey && <p class="contact-status ng">問い合わせフォームは準備中です。しばらくお待ちください。</p>}
     {siteKey && (
