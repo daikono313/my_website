@@ -1,5 +1,5 @@
 ---
-// 各ページ上部の見出し。スロットに日付やタグなどの補足を入れる
+// 各ページ上部の見出し。スロットに日付やタグなどの補足を入れる。action スロットは、見出しの右に置くボタン（狭い画面では見出しの下）
 interface Props {
   title: string;
   compact?: boolean;
@@ -8,6 +8,13 @@ const { title, compact = true } = Astro.props;
 ---
 
 <header class:list={["hero", { compact }]}>
-  <h1>{title}</h1>
+  {Astro.slots.has("action") ? (
+    <div class="hero-head">
+      <h1>{title}</h1>
+      <div class="hero-action"><slot name="action" /></div>
+    </div>
+  ) : (
+    <h1>{title}</h1>
+  )}
   {Astro.slots.has("default") && <div class="article-meta"><slot /></div>}
 </header>

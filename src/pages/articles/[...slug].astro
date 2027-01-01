@@ -4,7 +4,7 @@ import PageHeader from "../../components/PageHeader.astro";
 import TagList from "../../components/TagList.astro";
 import { profile } from "../../data/profile";
 import PostCards from "../../components/PostCards.astro";
-import { getArticles, getPosts, fmtDate, type ArticleEntry } from "../../lib/posts";
+import { getArticles, getPosts, fmtDate, plainText, type ArticleEntry } from "../../lib/posts";
 import { articleLd, faqLd } from "../../lib/seo";
 import { ogPath } from "../../lib/og-path";
 import { relatedByTags } from "../../lib/tags";
@@ -18,6 +18,9 @@ export async function getStaticPaths() {
 const { article } = Astro.props as { article: ArticleEntry };
 const { Content, headings } = await render(article);
 const d = article.data;
+
+// 読了時間の目安: コードを除いた本文を、1 分あたり 500 文字で読むとして計算する
+const minutes = Math.max(1, Math.round(plainText(article.body ?? "").length / 500));
 
 // 目次: 本文の ## と ### から作る。見出しが 3 つ未満の短い記事では出さない
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
@@ -62,6 +65,7 @@ if (d.faq?.length) structuredData.push(faqLd(d.faq));
       公開 <time datetime={d.date.toISOString()}>{fmtDate(d.date)}</time>
       {d.updated && <>{" · 更新 "}<time datetime={d.updated.toISOString()}>{fmtDate(d.updated)}</time></>}
       {" · "}<a href="/">{profile.name}</a>
+      {" · "}約 {minutes} 分で読めます
     </span>
     <TagList tags={d.tags} />
   </PageHeader>
@@ -122,4 +126,6 @@ if (d.faq?.length) structuredData.push(faqLd(d.faq));
 <script>
   // バナー広告の画像を読み込めなかったときに、バナーを隠す
   import "../../client/ad-banner";
+  // コードのコピーボタンと、目次の現在地の表示
+  import "../../client/article";
 </script>
