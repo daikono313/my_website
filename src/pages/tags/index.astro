@@ -1,0 +1,29 @@
+---
+import Base from "../../layouts/Base.astro";
+import PageHeader from "../../components/PageHeader.astro";
+import { profile } from "../../data/profile";
+import { getAllPosts } from "../../lib/posts";
+import { groupByTag, isIndexableTag } from "../../lib/tags";
+import { collectionLd } from "../../lib/seo";
+
+// タグの一覧。各タグのページ（/tags/<slug>/）への入口
+const groups = groupByTag(await getAllPosts());
+const description = `${profile.name} の技術記事と Weekly Tech Note を、タグ（製品・技術の名前）ごとに探せる一覧。${groups.slice(0, 5).map((g) => g.name).join("・")} など ${groups.length} 個のタグがあります。`;
+const ld = collectionLd(Astro.site!, {
+  url: new URL(Astro.url.pathname, Astro.site),
+  name: `Tags｜${profile.name}`,
+  description,
+  items: groups.filter(isIndexableTag).map((g) => ({ url: `/tags/${g.slug}/`, name: g.name })),
+});
+---
+
+<Base title={`Tags（タグ別の一覧）— ${profile.name}`} description={description} structuredData={[ld]} breadcrumb={[{ name: "Home", path: "/" }, { name: "Tags", path: "/tags/" }]}>
+  <PageHeader title="Tags">
+    <span>製品・技術の名前ごとに、記事と Weekly Tech Note を探せます</span>
+  </PageHeader>
+  <section>
+    <div class="tag-filter">
+      {groups.map((g) => <a class="tag-chip" href={`/tags/${g.slug}/`}>{g.name} <span>{g.posts.length}</span></a>)}
+    </div>
+  </section>
+</Base>
