@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
@@ -7,12 +7,12 @@ import { OG_WIDTH, OG_HEIGHT } from "./og-path";
 
 // 共有したときに出る画像（OGP 画像。1200×630 の PNG）を、ビルド時に作る。
 // ページごとの静的ファイル（/og/….png）になるので、配信に Worker は使わない。
-// 文字は sharp（libvips の Pango）で描く。文字に使うのはリポジトリに置いたフォントだけ（src/og/。SIL Open Font License）。
+// 文字は sharp（libvips の Pango）で描く。文字に使うのはリポジトリに置いたフォントだけ（src/og/ の BIZ UDPGothic。SIL Open Font License）。
 
 
 const FONT_DIR = path.resolve("src/og");
-const FONT_FILE = path.join(FONT_DIR, "ZenKakuGothicNew-Bold.ttf");
-const FONT_NAME = "Zen Kaku Gothic New Bold";
+const FONT_FILE = path.join(FONT_DIR, "BIZUDPGothic-Bold.ttf");
+const FONT_NAME = "BIZ UDPGothic Bold";
 
 // Pango が使う fontconfig に、リポジトリのフォントだけを見せる。
 // 設定がないと、その環境に入っているフォントを探しに行くので、環境で見た目が変わる（macOS では描画が終わらないこともある）。
@@ -26,6 +26,70 @@ writeFileSync(
   `<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig>\n  <dir>${xml(FONT_DIR)}</dir>\n  <cachedir>${xml(path.join(fcDir, "cache"))}</cachedir>\n</fontconfig>\n`,
 );
 process.env.FONTCONFIG_FILE = path.join(fcDir, "fonts.conf");
+// macOS の Pango は、既定では OS のフォント（CoreText）で描き、リポジトリのフォントを使わない。
+// 本番のビルド（GitHub Actions の Ubuntu）と同じ fontconfig を使わせて、手元でも同じ画像になるようにする
+process.env.PANGOCAIRO_BACKEND = "fc";
+
+// フォントに入っている文字の一覧（cmap テーブル）。入っていない文字は「□」のような記号で描かれてしまうので、描く前に除く
+const fontChars = readCmap(readFileSync(FONT_FILE));
+
+/** TrueType / OpenType の cmap テーブルから、文字 → グリフの対応がある文字を調べる関数を作る（形式 4 と 12 に対応） */
+function readCmap(font: Buffer): (codePoint: number) => boolean {
+  const numTables = font.readUInt16BE(4);
+  let cmap = -1;
+  for (let i = 0; i < numTables; i++) {
+    const rec = 12 + i * 16;
+    if (font.toString("latin1", rec, rec + 4) === "cmap") cmap = font.readUInt32BE(rec + 8);
+  }
+  if (cmap < 0) throw new Error("フォントに cmap テーブルがない");
+  const ranges: [number, number][] = []; // [最初の文字, 最後の文字]
+  const subtables = font.readUInt16BE(cmap + 2);
+  for (let i = 0; i < subtables; i++) {
+    const sub = cmap + font.readUInt32BE(cmap + 4 + i * 8 + 4);
+    const format = font.readUInt16BE(sub);
+    if (format === 12) {
+      const groups = font.readUInt32BE(sub + 12);
+      for (let g = 0; g < groups; g++) ranges.push([font.readUInt32BE(sub + 16 + g * 12), font.readUInt32BE(sub + 20 + g * 12)]);
+    } else if (format === 4) {
+      const segs = font.readUInt16BE(sub + 6) / 2;
+      const ends = sub + 14;
+      const starts = ends + segs * 2 + 2;
+      const deltas = starts + segs * 2;
+      const offsets = deltas + segs * 2;
+      for (let g = 0; g < segs; g++) {
+        const end = font.readUInt16BE(ends + g * 2);
+        const start = font.readUInt16BE(starts + g * 2);
+        const offset = font.readUInt16BE(offsets + g * 2);
+        if (offset === 0) {
+          ranges.push([start, end]);
+          continue;
+        }
+        // 範囲の中に、グリフのない文字（0）が混ざることがあるので 1 文字ずつ見る
+        for (let c = start; c <= end && c < 0xffff; c++) {
+          if (font.readUInt16BE(offsets + g * 2 + offset + (c - start) * 2) !== 0) ranges.push([c, c]);
+        }
+      }
+    }
+  }
+  if (ranges.length === 0) throw new Error("フォントの cmap テーブルを読めない");
+  return (cp) => ranges.some(([a, b]) => cp >= a && cp <= b);
+}
+
+const WORD_JOINER = "\u2060"; // 「ここで改行しない」印。幅のない文字で、フォントになくても何も描かれない
+
+/** フォントにない文字を除く（絵文字など）。除いた文字はビルドのログに出す */
+function drawable(s: string): string {
+  const missing = new Set<string>();
+  const out = [...s.normalize("NFC")]
+    .filter((ch) => {
+      if (ch === WORD_JOINER || /\s/.test(ch) || fontChars(ch.codePointAt(0)!)) return true;
+      missing.add(ch);
+      return false;
+    })
+    .join("");
+  if (missing.size) console.warn(`[og] フォントにない文字を除いて描きます: ${[...missing].join(" ")}（${s}）`);
+  return out.replace(/\s+/g, " ").trim();
+}
 
 const PAD = 80; // 左右と上下の余白
 const BAR = 16; // 左端の帯の幅
@@ -40,10 +104,10 @@ const keepWords = (s: string) =>
   [...segmenter.segment(s)]
     .map(({ segment }) => {
       const chars = [...segment];
-      return JA.test(segment) && chars.length <= 8 ? chars.join("\u2060") : segment;
+      return JA.test(segment) && chars.length <= 8 ? chars.join(WORD_JOINER) : segment;
     })
     .join("")
-    .replace(/([\u3400-\u9fff])(?=[\u3040-\u309f])/g, "$1\u2060");
+    .replace(/([\u3400-\u9fff])(?=[\u3040-\u309f])/g, `$1${WORD_JOINER}`);
 
 type Rendered = { data: Buffer; width: number; height: number };
 
@@ -51,7 +115,7 @@ type Rendered = { data: Buffer; width: number; height: number };
 async function text(s: string, size: number, color: string, opts: { width?: number; height?: number; spacing?: number } = {}): Promise<Rendered> {
   const { data, info } = await sharp({
     text: {
-      text: `<span foreground="${color}" size="${size}pt">${xml(s)}</span>`,
+      text: `<span foreground="${color}" size="${size}pt">${xml(drawable(s))}</span>`,
       font: FONT_NAME,
       fontfile: FONT_FILE,
       rgba: true,
