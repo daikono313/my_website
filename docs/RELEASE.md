@@ -37,6 +37,7 @@
 - `npm install`（`prepare` で `core.hooksPath=.githooks` を設定）
 - GitHub Secrets: `CLOUDFLARE_API_TOKEN`（Edit Cloudflare Workers テンプレート）、`CLOUDFLARE_ACCOUNT_ID`
 - GitHub Secrets: `CLOUDFLARE_AI_TOKEN`（Workers AI 権限だけのトークン。Weekly の自動生成用）
+- GitHub Secrets: `CF_ANALYTICS_READ_TOKEN`（Account Analytics: Read だけのトークン。Stats ページの集計をビルド時に読む。未設定でもビルドは通り、Stats は「集計を取得できませんでした」と表示される）
 - GitHub Actions の設定で「Actions に PR の作成を許可」を有効にする（Weekly の自動 PR 用）
 - 問い合わせフォーム（手順の詳細は `docs/contact/README.md`）
   - Cloudflare Turnstile のウィジェットを作り、サイトキーを GitHub Variables `TURNSTILE_SITE_KEY` に、シークレットキーを Worker の Secret `TURNSTILE_SECRET_KEY` に設定

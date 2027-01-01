@@ -132,6 +132,34 @@ h2::before { content: "## "; color: var(--accent); }
 
 .empty { color: var(--muted); font-size: 0.9rem; }
 
+/* Stats: 数字のタイルの増減、日別の棒グラフ、順位つきの横棒。色は 1 色（--accent）で、文字は文字の色を使う */
+.stat-delta { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stat-delta.up { color: var(--ok); }
+.stat-delta.down { color: var(--danger); }
+.chart-wrap { overflow-x: auto; }
+.chart { display: block; max-width: none; }
+.chart-grid { stroke: var(--border); stroke-width: 1; }
+.chart-axis { stroke: var(--muted); stroke-width: 1; }
+.chart-label { font-family: var(--mono); font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.chart-bar { fill: var(--accent); }
+.chart-hit { fill: transparent; }
+.chart-col:hover .chart-hit { fill: var(--accent-soft); }
+.chart-table { margin-top: 12px; font-size: 0.85rem; }
+.chart-table summary { cursor: pointer; color: var(--muted); font-family: var(--mono); font-size: 0.8rem; }
+.chart-table table { border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.chart-table th, .chart-table td { padding: 3px 16px 3px 0; text-align: left; border-bottom: 1px dashed var(--border); }
+.chart-table td:last-child, .chart-table th:last-child { text-align: right; padding-right: 0; }
+.ranked { list-style: none; padding: 0; margin: 0; max-width: 720px; }
+.ranked > li { display: grid; grid-template-columns: minmax(0, 1fr) 4.5em; gap: 2px 12px; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--border); }
+.ranked > li:hover { background: var(--accent-soft); }
+.ranked-name { grid-column: 1; grid-row: 1; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ranked-value { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-family: var(--mono); font-size: 0.9rem; text-align: right; font-variant-numeric: tabular-nums; }
+.ranked-bar { grid-column: 1; grid-row: 2; display: block; fill: var(--accent); }
+.stats-note { margin: -12px 0 12px; font-size: 0.85rem; color: var(--muted); }
+.stats-about { margin: 0; padding-left: 1.2em; font-size: 0.88rem; color: var(--muted); max-width: 720px; }
+.stats-about li { margin: 4px 0; }
+.chart-tip { position: absolute; z-index: 10; pointer-events: none; padding: 4px 10px; border-radius: 6px; background: var(--text); color: var(--bg); font-family: var(--mono); font-size: 0.78rem; white-space: nowrap; max-width: calc(100vw - 16px); overflow: hidden; text-overflow: ellipsis; }
+
 footer { padding: 40px 0 60px; border-top: 1px solid var(--border); font-family: var(--mono); font-size: 0.75rem; color: var(--muted); }
 
 /* Site nav (tabs) */
@@ -151,7 +179,8 @@ footer { padding: 40px 0 60px; border-top: 1px solid var(--border); font-family:
   .site-tabs { flex: 1 1 100%; flex-wrap: nowrap; }
   .site-tabs a { padding: 8px 10px; font-size: 0.8rem; }
 }
-@media (max-width: 400px) {
+/* タブが 5 つあるので、480px 以下では「Weekly Tech Note」を「Weekly」に縮めて 1 行に収める */
+@media (max-width: 480px) {
   .site-tabs { justify-content: space-between; }
   .site-tabs a { padding: 8px 6px; }
   .tab-long { display: none; }

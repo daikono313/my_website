@@ -56,6 +56,12 @@ npm run pv -- "SELECT country, SUM(weight) AS views FROM pageviews GROUP BY coun
 ```
 元の表（`my_website_pageviews`、列は `blob1` など）もそのまま指定できる。
 
+### Stats ページ（/stats/）
+集計した数値を、サイトの Stats タブで公開している（`src/pages/stats.astro`・`src/lib/analytics.ts`）。ビルド時に SQL API を 4 回呼び、静的なページに埋め込む（毎朝の定期ビルドで更新）。
+- 公開するのは、直近 7 日・30 日の表示数、日別の推移、よく見られたページ（上位 10）、流入元の種類、端末の割合。国別は公開しない
+- パスと流入元は誰でも `/api/pv` に送れる値なので、そのままは出さない。パスはサイトに実在するページに当たるものだけを数え、流入元は `analytics.ts` の `RULES` に当たるものだけ名前を出す（それ以外と、2 件未満のものは「その他」）
+- 読み取り専用トークンは GitHub Secrets の `CF_ANALYTICS_READ_TOKEN`（Account Analytics: Read だけ）。手元のビルドでは `CLOUDFLARE_API_TOKEN`（読み取り専用）を使う
+
 ### 直近 7 日の要約
 ```bash
 npm run pv:report   # Markdown で出力（scripts/analytics/report.sh）
