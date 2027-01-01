@@ -1,0 +1,69 @@
+---
+import { getTopicGraph, MIN_EDGE } from "../lib/graph";
+
+// 製品・技術のつながりの図。「製品・技術 — テーマ — 製品・技術」を、点・線・線の上のテーマ名で表す。
+// ビルド時に落ち着いた配置の SVG を出し、ブラウザでは src/client/graph.ts が同じ計算で動かす（ドラッグ・テーマでの絞り込み）。
+// 位置や太さは SVG の属性で指定する（CSP でインラインの style が使えないため）。JavaScript なしでも、この静的な図と下の表で読める
+interface Props {
+  /** Topics のページがある名前（slug）。ある点だけリンクにする */
+  pages: Set<string>;
+}
+const { pages } = Astro.props;
+const g = await getTopicGraph();
+const maxEdge = Math.max(MIN_EDGE + 1, ...g.edges.map((e) => e.count));
+const strokeWidth = (count: number) => (1.5 + (4.5 * (count - MIN_EDGE)) / (maxEdge - MIN_EDGE)).toFixed(1);
+const triple = (e: (typeof g.edges)[number]) => `${g.nodes[e.a].name} — ${e.theme} — ${g.nodes[e.b].name}: ${e.count} 件`;
+const top = g.edges[0];
+const label = `製品・技術 ${g.nodes.length} 個のつながりの図。${top ? `最も多いのは「${g.nodes[top.a].name} — ${top.theme} — ${g.nodes[top.b].name}」の ${top.count} 件。` : ""}内容は下の表でも読めます。`;
+---
+
+{g.edges.length > 0 && (
+  <>
+    {/* テーマでの絞り込み。JavaScript が動いたときだけ出す（src/client/graph.ts が hidden を外す） */}
+    <div class="graph-filter" data-graph-filter hidden>
+      <button type="button" class="tag-chip active" data-theme="" aria-pressed="true">すべて <span>{g.edges.length}</span></button>
+      {g.themes.map((t) => <button type="button" class="tag-chip" data-theme={t.name} aria-pressed="false">{t.name} <span>{t.edges}</span></button>)}
+    </div>
+    <div class="graph-wrap">
+      <svg class="graph" data-graph viewBox={`0 0 ${g.width} ${g.height}`} width={g.width} height={g.height} role="img" aria-label={label}>
+        <g class="graph-edges">
+          {g.edges.map((e) => <path class="graph-edge" data-a={e.a} data-b={e.b} data-k={e.k} data-n={e.n} data-w={e.count} data-theme={e.theme} d={e.d} stroke-width={strokeWidth(e.count)} />)}
+        </g>
+        <g class="graph-labels">
+          {g.edges.map((e) => <text class:list={["graph-label", { primary: e.k === 0, "is-clash": e.clash }]} data-theme={e.theme} data-tip={triple(e)} x={e.mx.toFixed(1)} y={(e.my + 3).toFixed(1)} text-anchor="middle">{e.theme}</text>)}
+        </g>
+        <g class="graph-nodes">
+          {g.nodes.map((n, i) => (
+            <g class={`graph-node ${n.kind}`} data-i={i} data-r={n.r} data-pad={n.pad} data-tip={n.tip} transform={`translate(${n.x} ${n.y})`}>
+              {pages.has(n.id) ? (
+                <a href={`/tags/${n.id}/`}>
+                  <circle r={n.r} />
+                  <text y={n.r + 13} text-anchor="middle">{n.name}</text>
+                </a>
+              ) : (
+                <>
+                  <circle r={n.r} />
+                  <text y={n.r + 13} text-anchor="middle">{n.name}</text>
+                </>
+              )}
+            </g>
+          ))}
+        </g>
+      </svg>
+    </div>
+    <p class="graph-legend">
+      <span class="graph-key tech" />毎週追っている技術
+      <span class="graph-key product" />製品・サービス
+      <span class="graph-legend-note">線の上の言葉は、その 2 つが一緒に語られたときのテーマです（いちばん多いものを出しています。重なって読めなくなるものは出していません。点にポインターを載せると、その点のテーマがすべて出ます）。円の大きさは登場した項目の数、線の太さはそのテーマで一緒に出た回数です（{g.weeks} 号・{g.items} 項目から集計）。</span>
+    </p>
+    <details class="chart-table">
+      <summary>表で見る</summary>
+      <table>
+        <thead><tr><th scope="col">製品・技術</th><th scope="col">テーマ</th><th scope="col">製品・技術</th><th scope="col">回数</th></tr></thead>
+        <tbody>
+          {g.edges.map((e) => <tr><td>{g.nodes[e.a].name}</td><td>{e.theme}</td><td>{g.nodes[e.b].name}</td><td>{e.count}</td></tr>)}
+        </tbody>
+      </table>
+    </details>
+  </>
+)}

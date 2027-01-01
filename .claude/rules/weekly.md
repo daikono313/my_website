@@ -4,6 +4,7 @@ paths:
   - "scripts/validate-weekly.mjs"
   - ".github/workflows/weekly-report.yml"
   - "src/lib/watch.ts"
+  - "src/lib/graph.ts"
   - "src/lib/weekly-html.ts"
   - "src/pages/weekly/**"
   - "src/pages/tags/**"
@@ -18,4 +19,5 @@ Weekly の本文は、AI（Cloudflare Workers AI）が外部の情報から生�
 - Weekly の表の見出しは、表示側が読んでいる。`src/lib/weekly-html.ts` は 1 列目の見出し（種別／技術／プロジェクト／ステータス／提供元）で表の体裁を決め、`src/lib/watch.ts` は「技術ウォッチ」（技術 / リリース / 今週の動き）と「OSS リリース」（プロジェクト / 種別 / 主な変更 / 公開日）の見出しで年表を作る。見出しを変えるときは、この 2 つと skill `weekly-tech-report` のテンプレートを合わせて直す
 - `src/lib/weekly-html.ts` が HTML に差し込むのは、対応表にある固定の class 名だけにする（本文の文字列を属性に入れない）。Markdown の処理系（Sätteri）が rehype プラグインを使えないので、ページ側（`src/pages/weekly/[...slug].astro`）で `set:html` している
 - `src/lib/watch.ts` は、Weekly の表のセルを HTML に変換しない。文字・リンク（`https://` だけ）・コードの並びに分解し、`InlineText` が要素として出す
+- Topics の「Connections」の図（`src/lib/graph.ts`）は、Weekly の本文を 1 行ずつ（表の 1 行・箇条書きの 1 行を 1 項目として）読み、同じ項目に出てくる名前の組と、その項目のテーマを数える（「製品・技術 — テーマ — 製品・技術」）。数える名前は `TECHS` と `graph.ts` の製品の一覧で、テーマは `graph.ts` の `THEMES` のキーワードで、項目ごとに 1 つだけ決める（AI は使わない）。テーマの付き方がおかしいときは、`THEMES` のキーワードを直す。「関連書籍」の節は広告なので数えない
 - 自動マージの条件と、指摘が出たときの流れ: `docs/RELEASE.md` の「Weekly Tech Note」

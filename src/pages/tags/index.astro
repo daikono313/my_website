@@ -5,6 +5,7 @@ import { profile } from "../../data/profile";
 import { getWeeklies } from "../../lib/posts";
 import { getTagPages, getTimelines, isIndexableTagPage, weekCount } from "../../lib/watch";
 import { collectionLd } from "../../lib/seo";
+import TopicGraph from "../../components/TopicGraph.astro";
 
 // Topics（製品・技術の一覧。URL は /tags/）。各ページ（/tags/<slug>/）への入口。
 // 上に、毎週追っている技術の「技術 × 週」の濃淡の表（どの技術がいつ動いたか）を置く
@@ -43,7 +44,7 @@ const ld = collectionLd(Astro.site!, {
   {rows.length > 0 && (
     <section aria-labelledby="tags-watch">
       <h2 id="tags-watch">Tech watch</h2>
-      <p class="timeline-lead">毎週追っている技術の、週ごとの動きの量です。凡例の右側の色ほど、その週のリリースと話題が多かったことを表します。技術の名前から、その技術の年表を開けます。</p>
+      <p class="timeline-lead">毎週追っている技術の、週ごとの動きの量です。列の日付は週の開始日（月曜）で、その 1 週間（月曜〜日曜）の分を数えています。凡例の右側の色ほど、その週のリリースと話題が多かったことを表します。技術の名前から、その技術の年表を開けます。</p>
       <div class="heat-wrap">
         <table class="heat">
           <thead>
@@ -72,6 +73,12 @@ const ld = collectionLd(Astro.site!, {
       </p>
     </section>
   )}
+  <section aria-labelledby="tags-connections">
+    <h2 id="tags-connections">Connections</h2>
+    <p class="timeline-lead">Weekly Tech Note の同じ項目の中で一緒に語られた製品・技術を、そのときのテーマと合わせて線でつないでいます（例: AWS — データ連携 — Apache Iceberg）。上のボタンでテーマを選ぶか、点にポインターを載せると、そのつながりだけが残ります。点はドラッグで動かせます。</p>
+    <TopicGraph pages={new Set(pages.map((p) => p.slug))} />
+    <p class="heat-legend"><span class="heat-note">テーマは、項目の文に含まれる言葉から、スクリプトが 1 つだけ選んでいます（AI は使っていません）。おおまかな分類なので、目安として見てください。2 回以上出たつながりだけを図に出しています。</span></p>
+  </section>
   <section aria-labelledby="tags-all">
     <h2 id="tags-all">All topics</h2>
     <div class="tag-filter">
@@ -80,8 +87,8 @@ const ld = collectionLd(Astro.site!, {
   </section>
 </Base>
 
-{rows.length > 0 && (
-  <script>
-    import "../../client/tooltip";
-  </script>
-)}
+<script>
+  // 濃淡の表と図のホバー表示、図の動き
+  import "../../client/tooltip";
+  import "../../client/graph";
+</script>
