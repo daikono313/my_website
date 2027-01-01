@@ -3,14 +3,14 @@
 
 export const profile = {
   name: "Daisuke Harato",
-  nameJa: "", // TODO: 漢字表記（空なら非表示）
-  title: "Data Engineer", // TODO
+  nameJa: "", // TODO: 非表示
+  title: "Data Engineer",
   titleJa: "データエンジニア", // 検索結果のタイトル・構造化データに使う
   // サイトで扱っている分野（トップのタイトル・description と構造化データの knowsAbout に使う）
   topics: ["データ基盤", "AI エージェント", "データエンジニアリング"],
   githubUser: "daikono313",
   summary:
-    "データ基盤の設計・構築・運用を専門とするエンジニア。最近は AI エージェントによるデータ基盤の自律構築・運用に取り組んでいます。", // TODO
+    "データ基盤の設計・構築・運用を専門とするエンジニア。",
   links: [
     { label: "GitHub", href: "https://github.com/daikono313" },
     { label: "LinkedIn", href: "https://www.linkedin.com/in/harato-daisuke-3543411a6/" },
@@ -20,9 +20,8 @@ export const profile = {
 };
 
 export const skills: { category: string; items: string[] }[] = [
-  // TODO: 実際のスキルに置き換え
   { category: "Languages", items: ["Python", "SQL", "TypeScript", "Java"] },
-  { category: "Data", items: ["Snowflake", "Databricks", "dbt", "BigQuery", "Airflow", "Dagster"] },
+  { category: "Data", items: ["Snowflake", "Databricks", "BigQuery", "dbt", "Airflow", "Dagster"] },
   { category: "Cloud / Infra", items: ["AWS", "GCP", "Terraform", "Docker"] },
   { category: "AI", items: ["LLM Agents", "Claude"] },
 ];

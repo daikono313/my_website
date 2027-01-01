@@ -95,7 +95,7 @@ export const contactPageLd = (site: URL, url: URL, description: string) => ({
 
 export const articleLd = (
   site: URL,
-  a: { url: URL; title: string; description: string; published: Date; modified?: Date; tags: string[] },
+  a: { url: URL; title: string; description: string; published: Date; modified?: Date; tags: string[]; image?: string },
 ) => ({
   "@context": "https://schema.org",
   "@type": "TechArticle",
@@ -107,6 +107,7 @@ export const articleLd = (
   datePublished: iso(a.published),
   dateModified: iso(a.modified ?? a.published),
   keywords: a.tags.join(", "),
+  ...(a.image ? { image: new URL(a.image, site).href } : {}),
   author: personLd(site),
   publisher: { "@id": new URL("/#person", site).href },
 });
