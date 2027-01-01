@@ -26,7 +26,17 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信す�
 
 - GitHub アカウントは daikono313（git/gh とも自動切替済み）
 - push と PR 作成の前に `/prepush-security-review` を実行する。pre-push hook が `.security-review/<SHA>.md` の `Verdict: PASS` を要求する。コミットを足す・main を取り込むなどで SHA が変わったら、検査し直して新しい SHA のレポートを作る。PR を作ったら、レポートを PR コメントに投稿する
-- **マージは人が行う。例外は Weekly Tech Note の PR だけ**（`weekly/<weekStart>` ブランチで、変更が `src/content/weekly/<weekStart>.md` だけのもの）。内容を確認したうえで、CI が通れば自動でマージしてよい（2026-12-13 にユーザーが決めた方針）。内容の確認（AI）の指摘が出て残っている PR は、Claude が直す → push → 別のエージェントで再確認 → 問題がなければマージ、まで行ってよい（人の承認は不要。2026-12-17 の方針）。
+- マージ（2027-01-01 にユーザーが決めた方針）: 重要な変更の PR は、人がマージする。それ以外の PR は、CI（`build-and-scan`）が通り、push 前の診断が PASS なら、Claude がマージしてよい（`gh pr merge --squash --match-head-commit <確認した SHA>`。マージしたら、どの PR をマージしたかを報告する）。ユーザーが PR を名指しで頼んだとき（「#73 マージして」）は、重要な変更でもマージする
+  - 重要な変更（人がマージする）は、次のもの。迷うときは重要な変更として扱い、マージせずにユーザーへ聞く
+    - お金と外部サービス: 新しい外部サービス、有料になりうる機能、Cloudflare のバインディングの追加
+    - 権限と秘密情報: GitHub Actions のワークフロー、Secrets とトークンの扱い、`.claude/settings.json` と hook
+    - 守りの仕組み: CSP（`public/_headers`）、Worker（`src/worker.ts`・`wrangler.jsonc`）、自動検査（`scripts/security-scan.sh`）を緩める・外す変更
+    - 個人情報: 記録する項目、公開する項目、問い合わせフォーム、`/privacy/`
+    - ユーザーが見て決めるもの: 新しい記事と記事の主張を変える修正、プロフィール、新しいページやタブ、ページの名前、公開する文面
+    - 依存パッケージの追加と、メジャーバージョンの変更
+    - マージの規則（この項目）と、承認に関わる規則の変更
+  - 重要な変更に当たらない例: 不具合の修正、lock ファイルだけの依存の更新、動きを変えない整理、説明書きや skill の文言の修正、小さな見た目の調整
+- Weekly Tech Note の PR（`weekly/<weekStart>` ブランチで、変更が `src/content/weekly/<weekStart>.md` だけのもの）は、内容を確認したうえで、CI が通れば自動でマージしてよい（2026-12-13 にユーザーが決めた方針）。内容の確認（AI）の指摘が出て残っている PR は、Claude が直す → push → 別のエージェントで再確認 → 問題がなければマージ、まで行ってよい（人の承認は不要。2026-12-17 の方針）。
 - ブランチが main より古いとマージできない（ブランチ保護）。main を取り込み、CI が通るのを待つ
 - 依存パッケージの脆弱性（毎日の `npm audit`。high 以上が自動で直せないときは `package.json` の `overrides` で固定する）と、リリースの流れ: `docs/RELEASE.md`
 
