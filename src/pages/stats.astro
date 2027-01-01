@@ -17,7 +17,7 @@ const add = (path: string, label: string) => known.set(new URL(path, site).pathn
 add("/", "Home");
 add("/articles/", `${KINDS.articles.label}（一覧）`);
 add("/weekly/", `${KINDS.weekly.label}（一覧）`);
-add("/tags/", "Tags（一覧）");
+add("/tags/", "Topics（一覧）");
 add("/stats/", "Stats");
 add("/search/", "Search");
 add("/contact/", "Contact");
@@ -159,6 +159,6 @@ const description = `${profile.name} のサイトの、直近 30 日のアクセ
 
 {data && (
   <script>
-    import "../client/stats";
+    import "../client/tooltip";
   </script>
 )}

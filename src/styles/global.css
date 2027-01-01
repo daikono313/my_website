@@ -117,7 +117,7 @@ h2::before { content: "## "; color: var(--accent); }
 .contact-topics li { margin: 4px 0; }
 /* 見出しの右に置くボタン（Weekly の「RSS で購読」）。狭い画面では見出しの下に回る */
 .hero-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
-.hero-action { padding-bottom: 6px; }
+.hero-action { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 6px; }
 /* 記事: コードブロックの「コピー」ボタン */
 .code-wrap { position: relative; }
 .code-copy { position: absolute; top: 8px; right: 8px; font-family: var(--mono); font-size: 0.72rem; padding: 3px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted); cursor: pointer; opacity: 0; transition: opacity 0.15s; }
@@ -368,6 +368,36 @@ footer { padding: 40px 0 60px; border-top: 1px solid var(--border); font-family:
 .author-box .links { margin-top: 8px; }
 /* 関連記事 */
 .related { margin-bottom: 48px; }
+
+/* タグ別のページの年表（Weekly から作る、技術ごとの動き） */
+.timeline-lead { margin: -12px 0 20px; font-size: 0.88rem; color: var(--muted); max-width: 720px; }
+.timeline { list-style: none; margin: 0; padding: 0; max-width: 720px; border-left: 2px solid var(--border); }
+.timeline > li { position: relative; padding: 0 0 24px 20px; }
+.timeline > li::before { content: ""; position: absolute; left: -6px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+.timeline-week { font-family: var(--mono); font-size: 0.85rem; }
+.timeline-releases { list-style: none; margin: 8px 0 0; padding: 0; }
+.timeline-releases > li { margin: 6px 0; }
+.timeline-releases p { margin: 2px 0 0; font-size: 0.88rem; color: var(--muted); }
+.timeline-release { font-weight: 600; margin-right: 8px; }
+.timeline-date { margin-left: 8px; font-family: var(--mono); font-size: 0.75rem; color: var(--muted); }
+.timeline-note { margin: 8px 0 0; font-size: 0.92rem; }
+.timeline code { font-family: var(--mono); font-size: 0.85em; }
+/* 技術 × 週の濃淡の表。色は 1 色の濃淡（GitHub の活動の表と同じ --c0〜--c4） */
+.heat-wrap { overflow-x: auto; }
+.heat { border-collapse: separate; border-spacing: 2px; font-size: 0.8rem; }
+.heat th { font-family: var(--mono); font-size: 0.7rem; font-weight: 400; color: var(--muted); white-space: nowrap; padding: 2px 4px; }
+.heat thead th { width: 30px; }
+.heat th[scope="row"] { text-align: left; font-family: var(--sans); font-size: 0.85rem; padding-right: 12px; }
+.heat td { width: 30px; min-width: 30px; height: 24px; border-radius: 3px; background: var(--c0); }
+.heat td[data-l="1"], .heat-swatch[data-l="1"] { background: var(--c1); }
+.heat td[data-l="2"], .heat-swatch[data-l="2"] { background: var(--c2); }
+.heat td[data-l="3"], .heat-swatch[data-l="3"] { background: var(--c3); }
+.heat td[data-l="4"], .heat-swatch[data-l="4"] { background: var(--c4); }
+.heat td[data-tip]:hover { outline: 2px solid var(--text); outline-offset: 0; }
+.heat td.heat-total { width: auto; min-width: 0; background: none; font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; padding-left: 10px; color: var(--text); }
+.heat-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 12px 0 0; font-size: 0.75rem; color: var(--muted); }
+.heat-swatch { width: 14px; height: 14px; border-radius: 3px; background: var(--c0); }
+.heat-note { flex-basis: 100%; margin-top: 4px; }
 
 /* 広告（アフィリエイトリンク）の直前に「PR」ラベルを自動で付ける（景品表示法のステルスマーケティング規制への対応）
    本文は [商品名](ASP の URL) と書くだけでよい。新しい ASP を使うときは、そのクリック用 URL のドメインをここと scripts/validate-weekly.mjs の AD_HOSTS に足す */

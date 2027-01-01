@@ -18,6 +18,7 @@ const ld = collectionLd(Astro.site!, {
 
 <Base title={`Weekly Tech Note（データ基盤・AI の週次レポート）— ${profile.name}`} description={description} nav="weekly" structuredData={[ld]} breadcrumb={[{ name: "Home", path: "/" }, { name: "Weekly Tech Note", path: "/weekly/" }]}>
   <PageHeader title="Weekly Tech Note">
+    <a slot="action" class="button" href="/tags/" title="dbt・Apache Iceberg・DuckDB などの技術ごとに、週ごとの動きの量と年表を見られます">製品・技術ごとに見る</a>
     <a slot="action" class="button" href="/rss.xml" title="RSS リーダーに登録すると、新しい号が届きます（記事の更新も含みます）">RSS で購読</a>
     <span>データ基盤製品・OSS・AI×データ・注目記事を毎週まとめています</span>
   </PageHeader>

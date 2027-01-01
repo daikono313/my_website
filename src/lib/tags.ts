@@ -43,9 +43,6 @@ export function groupByTag(posts: Post[]): TagGroup[] {
     .sort((a, b) => b.posts.length - a.posts.length || a.name.localeCompare(b.name));
 }
 
-/** 検索エンジンに載せるタグページか。投稿が 1 件だけのページは中身が薄いので noindex にし、サイトマップにも載せない */
-export const isIndexableTag = (g: TagGroup) => g.posts.length >= 2;
-
 /** タグが重なる投稿を、重なりの多い順・新しい順に返す。1 つも重ならない投稿は含めない */
 export function relatedByTags(tags: string[], candidates: Post[], limit = 3): Post[] {
   const own = new Set(tags.map(tagSlug).filter(Boolean));

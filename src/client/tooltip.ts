@@ -1,4 +1,4 @@
-// Stats ページのホバー表示。data-tip を持つ要素（棒・行）にポインターを載せる／フォーカスすると、その内容を出す
+// グラフや表のホバー表示（Stats と、タグ一覧の濃淡の表で使う）。data-tip を持つ要素にポインターを載せる／フォーカスすると、その内容を出す
 // 表示する文字列は textContent で入れる（HTML として解釈させない）。表示している値は、画面の数値や「表で見る」でも読める
 const tip = document.createElement("div");
 tip.className = "chart-tip";

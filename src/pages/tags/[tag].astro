@@ -2,40 +2,77 @@
 import Base from "../../layouts/Base.astro";
 import PageHeader from "../../components/PageHeader.astro";
 import PostList from "../../components/PostList.astro";
+import InlineText from "../../components/InlineText.astro";
 import { profile } from "../../data/profile";
-import { getAllPosts, KINDS } from "../../lib/posts";
-import { groupByTag, isIndexableTag, type TagGroup } from "../../lib/tags";
+import { KINDS, fmtPeriod } from "../../lib/posts";
+import { getTagPages, isIndexableTagPage, type TagPage } from "../../lib/watch";
+import { badgeClass } from "../../lib/weekly-html";
 import { collectionLd } from "../../lib/seo";
 
-// タグ別の一覧ページ。検索ページ（/search/?tag=）と違って静的なページなので、検索エンジンに載る
+// タグ別の一覧ページ。検索ページ（/search/?tag=）と違って静的なページなので、検索エンジンに載る。
+// 毎週追っている技術（scripts/weekly/sources.mjs の TECHS）のページには、Weekly から作った年表も出す
 export async function getStaticPaths() {
-  return groupByTag(await getAllPosts()).map((group) => ({ params: { tag: group.slug }, props: { group } }));
+  return (await getTagPages()).map((page) => ({ params: { tag: page.slug }, props: { page } }));
 }
 
-const { group } = Astro.props as { group: TagGroup };
-const articles = group.posts.filter((p) => p.kind === "articles");
-const weeklies = group.posts.filter((p) => p.kind === "weekly");
-const counts = [articles.length && `技術記事 ${articles.length} 本`, weeklies.length && `Weekly Tech Note ${weeklies.length} 号`].filter(Boolean).join("と ");
-const description = `${group.name} を扱った${counts}の一覧。${profile.name}（${profile.titleJa}）が書いた記事と、毎週の動きをまとめたレポートを新しい順に並べています。`;
-const path = `/tags/${group.slug}/`;
+const { page } = Astro.props as { page: TagPage };
+const { name, timeline } = page;
+const articles = page.posts.filter((p) => p.kind === "articles");
+const weeklies = page.posts.filter((p) => p.kind === "weekly");
+const releases = timeline?.weeks.reduce((n, w) => n + w.releases.length, 0) ?? 0;
+const counts = [
+  timeline && `${timeline.weeks.length} 週分の動き${releases ? `（リリース ${releases} 件）` : ""}`,
+  articles.length && `技術記事 ${articles.length} 本`,
+  weeklies.length && `Weekly Tech Note ${weeklies.length} 号`,
+].filter(Boolean);
+const description = timeline
+  ? `${name} のリリースと動きを、週ごとに新しい順でまとめた年表${page.posts.length ? "と、関連する記事・Weekly Tech Note の一覧" : ""}。${profile.name}（${profile.titleJa}）の Weekly Tech Note から作成しています。`
+  : `${name} を扱った${counts.join("と ")}の一覧。${profile.name}（${profile.titleJa}）が書いた記事と、毎週の動きをまとめたレポートを新しい順に並べています。`;
+const path = `/tags/${page.slug}/`;
 const ld = collectionLd(Astro.site!, {
   url: new URL(path, Astro.site),
-  name: `${group.name}｜${profile.name}`,
+  name: `${name}｜${profile.name}`,
   description,
-  items: group.posts.map((p) => ({ url: p.url, name: p.title })),
+  items: page.posts.map((p) => ({ url: p.url, name: p.title })),
 });
 ---
 
 <Base
-  title={`${group.name} の記事と Weekly Tech Note — ${profile.name}`}
+  title={timeline ? `${name} の最近の動き（リリースと年表）— ${profile.name}` : `${name} の記事と Weekly Tech Note — ${profile.name}`}
   description={description}
-  noindex={!isIndexableTag(group)}
+  noindex={!isIndexableTagPage(page)}
   structuredData={[ld]}
-  breadcrumb={[{ name: "Home", path: "/" }, { name: "Tags", path: "/tags/" }, { name: group.name, path }]}
+  breadcrumb={[{ name: "Home", path: "/" }, { name: "Topics", path: "/tags/" }, { name, path }]}
 >
-  <PageHeader title={group.name}>
-    <span>{counts}</span>
+  <PageHeader title={name}>
+    <span>{counts.join(" · ")}</span>
   </PageHeader>
+  {timeline && (
+    <section aria-labelledby="tag-timeline">
+      <h2 id="tag-timeline">Timeline</h2>
+      <p class="timeline-lead">Weekly Tech Note で取り上げた {name} のリリースと動きを、新しい週から並べています。AI が公開情報から作成した要約なので、正確な内容はリンク先の一次情報を確認してください。</p>
+      <ol class="timeline">
+        {timeline.weeks.map((w) => (
+          <li>
+            <a class="timeline-week" href={w.url}>{fmtPeriod(w.start, w.end)}</a>
+            {w.releases.length > 0 && (
+              <ul class="timeline-releases">
+                {w.releases.map((r) => (
+                  <li>
+                    <a class="timeline-release" href={r.url} rel="noopener">{r.name}</a>
+                    {r.kind && <span class={badgeClass(r.kind)}>{r.kind}</span>}
+                    {r.date && <span class="timeline-date">{r.date}</span>}
+                    {r.summary.length > 0 && <p><InlineText items={r.summary} /></p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {w.note.length > 0 && <p class="timeline-note"><InlineText items={w.note} /></p>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  )}
   {articles.length > 0 && (
     <section aria-labelledby="tag-articles">
       <h2 id="tag-articles">{KINDS.articles.label}</h2>
@@ -48,5 +85,5 @@ const ld = collectionLd(Astro.site!, {
       <PostList posts={weeklies} empty="" />
     </section>
   )}
-  <p class="more"><a href="/tags/">すべてのタグを見る →</a></p>
+  <p class="more"><a href="/tags/">すべての製品・技術を見る →</a></p>
 </Base>

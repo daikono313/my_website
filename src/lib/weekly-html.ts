@@ -23,6 +23,9 @@ const BADGES: Record<string, string> = {
   記事: "plain",
 };
 
+/** ラベル（GA・メジャーなど）に対応するバッジの class。対応表にないラベルは無色 */
+export const badgeClass = (label: string) => `badge badge-${Object.hasOwn(BADGES, label) ? BADGES[label] : "plain"}`;
+
 // 1 列目の見出し → 表の class
 const TABLES: Record<string, string> = { 種別: "wk-actions", 技術: "wk-tech", プロジェクト: "wk-oss", ステータス: "wk-status", 提供元: "wk-ai" };
 
