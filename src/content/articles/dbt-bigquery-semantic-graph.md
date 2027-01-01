@@ -1,51 +1,62 @@
 ---
 title: BigQuery Graph のメジャーを dbt で定義するパッケージを作った
 date: 2027-01-01
-description: BigQuery Graph のプロパティグラフとメジャーを、dbt のモデルとして YAML で書ける dbt パッケージ dbt-bigquery-semantic-graph を作った。書き方、BigQuery が遅れて知らせる定義の誤りを dbt で先に検出する仕組み、公開データセットでの数値の検証、主キーの宣言で読む量が減った実測を載せる。
+description: BigQuery Graph のグラフとメジャー（指標の計算式）を、dbt のモデルとして YAML で書ける dbt パッケージ dbt-bigquery-semantic-graph を作った。書き方、定義の誤りを BigQuery に送る前に見つける検査、公開データセットでの数値の検証、主キーの宣言で読む量が減った実測を載せる。
 tags: [dbt, BigQuery, Google Cloud]
 summary:
-  - dbt-bigquery-semantic-graph は、BigQuery Graph のプロパティグラフとメジャーを、materialized='property_graph' の dbt モデルとして YAML で書ける dbt パッケージ。ref を使うので、グラフは参照先のテーブルのあとに作られる
-  - BigQuery は、グラフの定義の誤りを「グラフを作るとき」か「グラフを読むとき」のどちらかで知らせる。パッケージは両方を BigQuery に送る前に dbt の中で調べ、問題をまとめて報告する
-  - 公開データセット thelook_ecommerce（注文明細 約 18 万件・5 テーブル）で、グラフ経由で読んだ値は、正しい粒度で書いた SQL の値と 26 カテゴリ・9 メジャーのすべてで一致した
-  - エッジの先のテーブルに主キー（NOT ENFORCED）を宣言すると、売上の合計だけを読むクエリで、読む量の見積もりが 8.68 MB から 2.78 MB に減った
+  - dbt-bigquery-semantic-graph は、BigQuery Graph のグラフとメジャー（指標の計算式）を、dbt のモデルとして YAML で書ける dbt パッケージ。グラフは、参照するテーブルのあとに作られる
+  - BigQuery Graph には、グラフを作るときには通り、読むときに初めて問題になる定義の誤りがある。パッケージは、BigQuery に送る前に dbt の中で検査し、問題をまとめて表示する
+  - 公開データセット thelook_ecommerce（注文明細 約 18 万件）で、グラフ経由で読んだ値は、正しい粒度で書いた SQL の値と 26 カテゴリ・9 メジャーのすべてで一致した
+  - エッジの先のテーブルに主キーを宣言すると、売上の合計だけを読むクエリで、読む量の見積もりが 8.68 MB から 2.78 MB に減った
 faq:
   - q: BigQuery Graph のメジャーを dbt から作れますか？
-    a: dbt-bigquery-semantic-graph を入れると作れます。materialized='property_graph' のモデルの本文に、ノード・エッジ・メジャーを YAML で書きます。パッケージがない場合は、グラフを作る文を手で書いて run-operation で実行する必要がありました。対応しているのは dbt v2 と BigQuery です。
+    a: dbt-bigquery-semantic-graph を入れると作れます。materialized='property_graph' のモデルに、ノード・エッジ・メジャーを YAML で書きます。対応しているのは dbt v2 と BigQuery です。
   - q: BigQuery Graph のメジャーで COUNT(*) や COUNTIF は使えますか？
-    a: 使えません。メジャーで使える集計は SUM・AVG・COUNT・MIN・MAX だけです。COUNT(*) は COUNT(order_id) のように列を数える形にし、COUNTIF(cond) は SUM(IF(cond, 1, 0)) と書きます。
+    a: 使えません。使える集計は SUM・AVG・COUNT・MIN・MAX だけです。COUNT(*) は COUNT(order_id) のように列を数え、COUNTIF(cond) は SUM(IF(cond, 1, 0)) と書きます。
   - q: GRAPH_EXPAND でエッジが無視されるのはなぜですか？
-    a: エッジが、つなぐ先のノードのキーを指していないと、GRAPH_EXPAND はそのエッジをエラーなしで無視します。dbt-bigquery-semantic-graph は、エッジの on がつなぐ先のノードのキーに対応しているかを、グラフを作る前に調べます。
+    a: エッジが、つなぐ先のノードのキーを指していないからです。GRAPH_EXPAND は、そのエッジをエラーなしで無視します。dbt-bigquery-semantic-graph は、グラフを作る前にこの誤りを検査します。
   - q: dbt-bigquery-semantic-graph が対応している dbt のバージョンは？
     a: dbt v2（2.0.20 以上 3.0.0 未満。2.0.21 でテスト）と BigQuery です。dbt v1 には対応していません。
 ---
 
 <a href="//af.moshimo.com/af/c/click?a_id=5979133&p_id=7640&pc_id=22095&pl_id=95456" rel="nofollow" referrerpolicy="no-referrer-when-downgrade" attributionsrc><img src="//image.moshimo.com/af-img/7398/000000095456.png" width="728" height="90" style="border:none;"></a><img src="//i.moshimo.com/af/i/impression?a_id=5979133&p_id=7640&pc_id=22095&pl_id=95456" width="1" height="1" style="border:none;" loading="lazy">
 
-BigQuery Graph のプロパティグラフとメジャーを、dbt のモデルとして YAML で書ける dbt パッケージ [dbt-bigquery-semantic-graph](https://github.com/daikono313/dbt-bigquery-semantic-graph) を作りました。グラフは `ref` でつながる 1 つのモデルになり、定義の誤りは BigQuery に送る前に dbt が報告します。この記事では、書き方、BigQuery が遅れて知らせる誤りの一覧、公開データセットで数値を確かめた結果、主キーの宣言でクエリが読む量が減った実測を載せます。対象は dbt v2 と BigQuery で、パッケージのバージョンは v0.2.3 です（2026 年 12 月時点）。
+BigQuery Graph のグラフとメジャーを、dbt のモデルとして YAML で書ける dbt パッケージ [dbt-bigquery-semantic-graph](https://github.com/daikono313/dbt-bigquery-semantic-graph) を作りました。定義の誤りは、BigQuery に送る前に dbt が検査します。この記事では、書き方、検査の内容、数値を確かめた結果を載せます。対象は dbt v2 と BigQuery、パッケージは v0.2.3 です（2026 年 12 月時点）。
 
-## 課題：BigQuery Graph のメジャーを dbt から作る方法がなかった
+## 前提：BigQuery Graph のメジャーとは
 
-BigQuery Graph のメジャーとは、指標の計算式を、プロパティグラフの定義の中に `MEASURE(SUM(amount))` のように書いておく機能です。2026 年 11 月に一般提供（GA）になりました。
+BigQuery Graph のグラフ（プロパティグラフ）とは、テーブルを点、テーブルどうしのつながりを線として定義したものです。この記事では、次の 4 つの言葉を使います。
 
-メジャーを読むときは、`GRAPH_EXPAND` でグラフを 1 つの表に展開し、`AGG()` で集計します。メジャーは集計する粒度が決まっているので、テーブルを結合しても数値が膨らみません。
+| 言葉 | 意味 | 例 |
+|---|---|---|
+| ノード | グラフに入れるテーブル | 注文、顧客 |
+| エッジ | ノードどうしのつながり | 注文の `customer_id` が、顧客の `customer_id` を指す |
+| プロパティ | ノードの列のうち、グラフから見せるもの | `order_date`、`amount` |
+| メジャー | ノードに書いておく、指標の計算式 | `SUM(amount)` |
 
-一方で、メジャーを持つグラフを dbt から作る方法はありませんでした。
+メジャーは、2026 年 11 月に一般提供（GA）になりました。読むときは、`GRAPH_EXPAND` でグラフを 1 つの表に展開し、`AGG()` で集計します。
+
+メジャーの利点は、集計する粒度が決まっていることです。テーブルを結合しても、数値が膨らみません。
+
+## 課題：メジャー付きのグラフを dbt から作れなかった
+
+Snowflake と Databricks には、指標の定義を dbt から作る方法があります。BigQuery にはありませんでした。
 
 | データウェアハウス | dbt から指標の定義を作る方法 |
 |---|---|
-| Snowflake | `dbt_semantic_view` がある |
-| Databricks | `metric_view` がある |
-| BigQuery | なかった。グラフを作る文を手で書き、`run-operation` で実行する |
+| Snowflake | `dbt_semantic_view` |
+| Databricks | `metric_view` |
+| BigQuery | なし。グラフを作る文を手で書き、`run-operation` で実行する |
 
-BigQuery では、データの変換は dbt の中にあり、指標の定義は dbt の外にある、という状態になります。指標の定義が、参照するテーブルと同じ依存関係の中で管理できません。
+BigQuery では、データの変換は dbt の中に、指標の定義は dbt の外に分かれていました。
 
 ## 解決後：グラフを dbt のモデルとして YAML で書ける
 
-dbt-bigquery-semantic-graph を入れると、グラフを `materialized='property_graph'` のモデルとして書けます。モデルの本文は YAML です。
+dbt-bigquery-semantic-graph を入れると、グラフが dbt のモデルになります。手順は 4 つです。
 
 ### 1. パッケージを入れる
 
-`packages.yml` に次を書きます。
+`packages.yml` に書きます。
 
 ```yaml
 packages:
@@ -53,9 +64,9 @@ packages:
     revision: v0.2.3
 ```
 
-### 2. グラフを置くフォルダの設定を書く
+### 2. グラフ用のフォルダを設定する
 
-`dbt_project.yml` で、グラフのモデルを置くフォルダに `property_graph` を指定します。
+`dbt_project.yml` で、グラフを置くフォルダに `property_graph` を指定します。
 
 ```yaml
 models:
@@ -65,11 +76,11 @@ models:
       +static_analysis: "off"
 ```
 
-`static_analysis: "off"` は、dbt が YAML を SQL として読まないようにする設定です。付けないと、dbt が `SyntaxInvalid (dbt0101): mismatched input 'nodes'` という警告を出します。グラフを読む側のモデルには要りません。
+`static_analysis: "off"` は、dbt が YAML を SQL として読まないようにする設定です。付けないと、`SyntaxInvalid (dbt0101): mismatched input 'nodes'` という警告が出ます。
 
-### 3. ノード・エッジ・メジャーを YAML で書く
+### 3. グラフを YAML で書く
 
-`models/graphs/g_orders.sql` に、グラフの定義を書きます。
+`models/graphs/g_orders.sql` に、ノード・エッジ・メジャーを書きます。次の例は、注文（`Orders`）と顧客（`Customers`）をつなぎ、注文に 3 つのメジャーを持たせています。
 
 ```yaml
 nodes:
@@ -95,13 +106,11 @@ edges:
     on: { customer_id: customer_id }
 ```
 
-テーブルを `ref` で指定するので、グラフは `fct_orders` と `dim_customers` が作られたあとに作られます。
+テーブルは `ref` で指定します。そのため、グラフは `fct_orders` と `dim_customers` のあとに作られます。
 
-ファイルの拡張子は `.sql` ですが、中身は YAML です。dbt は `.sql` のファイルだけをモデルとして読むためで、Databricks の `metric_view` も同じ方法を取っています。
+拡張子は `.sql` ですが、中身は YAML です。dbt が `.sql` のファイルだけをモデルとして読むためです。Databricks の `metric_view` も同じ方法です。
 
 ### 4. 別のモデルからメジャーを読む
-
-メジャーを読むモデルは、次のように書きます。
 
 ```sql
 select
@@ -111,39 +120,40 @@ from {{ dbt_bigquery_semantic_graph.graph_expand(ref('g_orders')) }}
 group by segment
 ```
 
-`graph_expand` は、`GRAPH_EXPAND` の呼び出しを組み立てるマクロです。`GRAPH_EXPAND` が返す列の名前は、`Customers_segment` のように「ノードの別名 + プロパティの名前」になります。メジャーは `AGG()` で包んで読みます。
+`graph_expand` は、`GRAPH_EXPAND` の呼び出しを組み立てるマクロです。列の名前は、`Customers_segment` のように「ノードの別名_プロパティ名」になります。メジャーは `AGG()` で包みます。
 
-## BigQuery が遅れて知らせる定義の誤りを、dbt で先に検出する
+## 定義の誤りを、BigQuery に送る前に dbt で見つける
 
-パッケージを作るうえで、いちばん時間がかかったのはこの部分です。BigQuery がグラフの定義の誤りを知らせるタイミングは、2 つあります。
+BigQuery Graph の定義の誤りは、分かるタイミングで 2 種類に分かれます。パッケージを作るうえで、いちばん時間がかかったのがこの部分です。
 
-### グラフを作るときに拒否される定義
+| 種類 | 誤りが分かるタイミング | 困る人 |
+|---|---|---|
+| 1 | グラフを作るとき。エラーになる | グラフを作った人 |
+| 2 | グラフを読むとき。作る時点では通る | あとからクエリを書く人。AI エージェントのこともある |
 
-次の定義は、グラフを作る文を実行した時点でエラーになります。
+### 種類 1：グラフを作るときにエラーになる定義
 
 | 定義 | BigQuery の扱い |
 |---|---|
-| `SUM`・`AVG`・`COUNT`・`MIN`・`MAX` 以外の集計 | `COUNTIF` や `ANY_VALUE` は拒否される |
-| `COUNT(*)` | 拒否される。列を数える必要がある |
-| プロパティに挙げていない列を使うメジャー | 拒否される。メジャーが使えるのは、プロパティとして挙げた列だけ |
-| プロパティと同じ名前のメジャー | 拒否される。グラフのどのノードのプロパティとも、名前が重なってはいけない |
-| 引用符なしの予約語（`Order`、`group` など）を名前に使う | 構文エラーになる |
+| `SUM`・`AVG`・`COUNT`・`MIN`・`MAX` 以外の集計 | エラー。`COUNTIF` や `ANY_VALUE` は使えない |
+| `COUNT(*)` | エラー。列を数える必要がある |
+| プロパティに挙げていない列を使うメジャー | エラー |
+| プロパティと同じ名前のメジャー | エラー。グラフのどのプロパティとも重なってはいけない |
+| 引用符なしの予約語（`Order`、`group` など）を名前に使う | 構文エラー |
 
-### グラフは作れるが、読むときに問題になる定義
+### 種類 2：グラフは作れて、読むときに問題になる定義
 
-次の定義は、グラフを作る時点では受け付けられます。問題になるのは、`GRAPH_EXPAND` でグラフを読むときです。
-
-| 定義 | 読むときに起きること |
+| 定義 | `GRAPH_EXPAND` で読むときに起きること |
 |---|---|
-| エッジが循環している | `GRAPH_EXPAND` が失敗する |
+| エッジが循環している | 失敗する |
 | エッジが、つなぐ先のノードのキーを指していない | そのエッジが無視される。エラーは出ない |
 | 2 つのエッジが同じノードにつながっている | そのノードの列の名前が `<エッジ>_<ノード>_<プロパティ>` に変わる |
 
-読むときに問題になる定義で困るのは、グラフを作った人ではありません。あとからグラフにクエリを書く人で、その相手は AI エージェントかもしれません。
+### パッケージは 2 種類とも、グラフを作る前にまとめて表示する
 
-### dbt が、両方の誤りをまとめて報告する
+パッケージは、dbt がモデルをビルドするときに、種類 1 と種類 2 の両方を検査します。検査は BigQuery に文を送る前に行い、見つかった問題を 1 度にすべて表示します。
 
-dbt-bigquery-semantic-graph は、2 つのグループの両方を、BigQuery に何も送らないうちに dbt の中で調べます。見つかった問題は 1 件ずつではなく、まとめて報告します。
+次は、2 つの誤りがある定義をビルドしたときの表示です。1 行目は、メジャーに `COUNT(*)` を書いた誤り（種類 1）です。2 行目は、エッジが顧客のキー（`customer_id`）ではなく `segment` を指している誤り（種類 2）です。
 
 ```text
 property_graph g_orders: 2 problem(s) in the graph definition
@@ -151,7 +161,11 @@ property_graph g_orders: 2 problem(s) in the graph definition
   - edge `Orders_Customers`: `on` must map to the key of node `Customers` (customer_id), but maps to (segment). GRAPH_EXPAND ignores an edge that does not reach the key of its target.
 ```
 
-モデルの本文を `validated()` で囲むと、同じ検査が `dbt compile` の時点で動きます。`dbt compile` はデータウェアハウスに接続しないので、接続なしで定義を確かめられます。
+予約語は、パッケージが名前を引用符で囲むので、`Order` のような別名もそのまま使えます。列が実際にあるかと、キーが一意かは、パッケージは検査しません。
+
+### 接続なしで検査するには、本文を validated() で囲む
+
+モデルの本文を `validated()` で囲むと、同じ検査が `dbt compile` でも動きます。`dbt compile` は BigQuery に接続しません。
 
 ```yaml
 {% call dbt_bigquery_semantic_graph.validated() %}
@@ -160,13 +174,11 @@ nodes:
 {% endcall %}
 ```
 
-なお、予約語については、パッケージがグラフを作る文の中で名前を引用符で囲むので、`Order` のような別名もそのまま使えます。列が実際にあるかどうかと、キーが一意かどうかは、パッケージは調べません。
-
 ## 検証：グラフ経由の値は、正しい粒度で書いた SQL と一致した
 
-メジャーの利点は、集計する粒度が固定されていることです。公開データセット `thelook_ecommerce`（注文明細 約 18 万件・5 テーブル）で確かめました。グラフは注文明細を起点にし、注文・ユーザー・商品・配送センターをつないでいます。
+公開データセット `thelook_ecommerce`（注文明細 約 18 万件・5 テーブル）で、メジャーの値を確かめました。グラフは注文明細を起点に、注文・ユーザー・商品・配送センターをつないでいます。
 
-商品カテゴリごとに注文数とユーザー数を数えると、グラフ経由の値と、単純に結合して数えた値が異なりました。
+商品カテゴリごとの注文数とユーザー数は、グラフ経由と単純な結合とで、値が違いました。
 
 | 商品カテゴリ | 指標 | グラフ経由 | 単純な結合 |
 |---|---|---|---|
@@ -175,9 +187,9 @@ nodes:
 | Jeans | 注文数 | 12,280 | 12,655 |
 | Jeans | ユーザー数 | 11,702 | 12,655 |
 
-グラフ経由で読んだ値は、正しい粒度で書いた SQL の値と、26 カテゴリ・9 メジャーのすべてで一致しました。
+グラフ経由の値は、正しい粒度で書いた SQL の値と、26 カテゴリ・9 メジャーのすべてで一致しました。
 
-グラフを使う人は、結局この比較を自分で書くことになります。そこで、パッケージに比較用の generic test `measures_match` を入れました。`measures_match` は、`GRAPH_EXPAND` 経由で読んだメジャーと、別のテーブルやモデルを集計した式を比べ、値が違う行を返します。
+この比較は、グラフを使う人が結局自分で書くことになります。そこで、比較用のテスト `measures_match` をパッケージに入れました。`measures_match` は、グラフ経由で読んだメジャーと、別のモデルを集計した値を比べ、違う行を返します。
 
 ```yaml
 models:
@@ -194,9 +206,9 @@ models:
 
 ## 主キーを宣言すると、クエリが読む量が減る
 
-`GRAPH_EXPAND` は、グラフに入っているすべてのテーブルを結合します。クエリが使っていないテーブルも結合の対象です。エッジの先のテーブルに、主キーを `NOT ENFORCED` で宣言しておくと、BigQuery は必要のない結合を省きます。
+`GRAPH_EXPAND` は、クエリが使わないテーブルも含めて、グラフのすべてのテーブルを結合します。エッジの先のテーブルに、主キーを `NOT ENFORCED` で宣言すると、BigQuery は不要な結合を省きます。
 
-同じ公開データセットを自分のデータセットにコピーし、注文明細以外の 4 テーブルに主キーを宣言する前と後で、読む量の見積もりを比べました。
+同じ公開データセットを自分のデータセットにコピーし、注文明細以外の 4 テーブルに主キーを宣言して、読む量の見積もりを比べました。
 
 | クエリ | 主キーなし | 主キーあり |
 |---|---|---|
@@ -205,18 +217,18 @@ models:
 | 国別のユーザー数 | 6.85 MB | 5.01 MB |
 | 4 つのディメンションをすべて使う | 10.93 MB | 10.93 MB |
 
-クエリの結果は、宣言の前後で同じでした。クエリが使うディメンションが少ないほど、減る量が大きくなります。
+クエリの結果は、宣言の前後で同じでした。使うディメンションが少ないクエリほど、読む量が大きく減ります。
 
-注意点が 1 つあります。BigQuery は、`NOT ENFORCED` の制約が実際に守られているかを確かめません。一意でない列に主キーを宣言すると、結果が誤ることがあります。主キーにする列は、dbt の `unique` と `not_null` のテストで確かめてください。
+注意点が 1 つあります。BigQuery は、`NOT ENFORCED` の主キーが本当に一意かを確かめません。一意でない列に宣言すると、結果が誤ることがあります。主キーにする列は、dbt の `unique` と `not_null` でテストしてください。
 
-## まとめ：指標の定義も、dbt の依存関係の中に置く
+## まとめ：指標の定義を dbt の中に置き、誤りは作る前に見つける
 
-- **指標の定義を、変換と同じ場所で管理する**。グラフを dbt のモデルにすると、参照するテーブルのあとに作られ、定義の変更も同じプルリクエストで確認できる
-- **あとから分かる誤りは、作る前に調べる**。BigQuery Graph には、グラフを作る時点では通り、読むときに初めて問題になる定義がある。エッジが無視されてもエラーは出ないので、検査はグラフを作る側に置く
-- **数値は、正しい粒度の SQL と比べて確かめる**。メジャーを定義したら、`measures_match` のようなテストで、グラフ経由の値と別の方法で集計した値を比べる
-- **主キーの宣言は、読む量を減らすが、BigQuery は中身を確かめない**。宣言する列は `unique` と `not_null` でテストする
+- **指標の定義も dbt のモデルにする**。グラフは参照するテーブルのあとに作られ、変換と同じ場所で管理できる
+- **読むときに初めて分かる誤りは、作る前に検査する**。エッジが無視されてもエラーは出ない
+- **メジャーの値は、正しい粒度の SQL と比べて確かめる**。`measures_match` が使える
+- **主キーの宣言は読む量を減らすが、一意かどうかは自分でテストする**
 
-dbt-bigquery-semantic-graph は [dbt Hub への登録を申請中](https://github.com/dbt-labs/hubcap/pull/493)です（2027 年 1 月 1 日時点で未マージ）。登録されると、git の URL を書かずにインストールできるようになります。
+dbt-bigquery-semantic-graph は、[dbt Hub への登録を申請中](https://github.com/dbt-labs/hubcap/pull/493)です（2027 年 1 月 1 日時点で未マージ）。登録されると、git の URL なしでインストールできます。
 
 ## 参考にしたドキュメントとリポジトリ
 
