@@ -117,7 +117,7 @@ h2::before { content: "## "; color: var(--accent); }
 .contact-topics li { margin: 4px 0; }
 /* 見出しの右に置くボタン（Weekly の「RSS で購読」）。狭い画面では見出しの下に回る */
 .hero-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
-.hero-action { padding-bottom: 6px; }
+.hero-action { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 6px; }
 /* 記事: コードブロックの「コピー」ボタン */
 .code-wrap { position: relative; }
 .code-copy { position: absolute; top: 8px; right: 8px; font-family: var(--mono); font-size: 0.72rem; padding: 3px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted); cursor: pointer; opacity: 0; transition: opacity 0.15s; }
