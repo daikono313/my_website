@@ -135,9 +135,18 @@ async function handleContact(req: Request, env: Env): Promise<Response> {
   return back(req, "sent");
 }
 
+// Google Search Console の所有確認ファイル（public/ に置いたもの）。
+// 静的ファイルの配信は /〜.html を /〜 に転送する（307）。Search Console は確認ファイルの転送をたどらないことがあるので、
+// このパスだけ Worker で受け（wrangler.jsonc の run_worker_first）、転送なしの 200 で返す
+const VERIFICATION_FILES = new Set(["/googlee0144773869e051b.html"]);
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(req.url);
+    if (VERIFICATION_FILES.has(pathname)) {
+      const asset = new URL(pathname.replace(/\.html$/, ""), req.url);
+      return env.ASSETS.fetch(new Request(asset, { method: req.method === "HEAD" ? "HEAD" : "GET" }));
+    }
     if (pathname === "/api/contact") return handleContact(req, env);
     if (pathname === "/api/pv") return handlePageview(req, env);
     if (pathname.startsWith("/api/")) return reply("Not Found", 404);

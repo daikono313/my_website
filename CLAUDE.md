@@ -3,7 +3,7 @@
 ## 大前提: 無料枠のみ
 - **有料プラン・従量課金が発生する機能は使わない**（Cloudflare・GitHub・その他すべて）。提案や実装の前に無料枠で使えるかを確認し、上限（リクエスト数・保存期間など）がある場合はそれも明記する。
 - 有料機能が必要になりそうな場合は、実装せずに無料の代替案と一緒にユーザーへ相談する。
-- 現在使っている無料枠: Cloudflare Workers Free（静的アセット配信・Workers Previews・`/api/*` の Worker・Workers Logs）、Cloudflare Turnstile、Google Apps Script（MailApp は1日100通まで）、Cloudflare Workers AI（1日 10,000 Neurons。Free プランは超過してもエラーになるだけで課金されない）、Cloudflare Web Analytics、Workers Analytics Engine（書き込み1日10万件・クエリ1日1万回、保持3か月）、GitHub Free（公開リポジトリの Actions・ブランチ保護）
+- 現在使っている無料枠: Cloudflare Workers Free（静的アセット配信・Workers Previews・`/api/*` の Worker・Workers Logs）、Cloudflare Turnstile、Google Apps Script（MailApp は1日100通まで）、Cloudflare Workers AI（1日 10,000 Neurons。Free プランは超過してもエラーになるだけで課金されない）、Cloudflare Web Analytics、Workers Analytics Engine（書き込み1日10万件・クエリ1日1万回、保持3か月）、GitHub Free（公開リポジトリの Actions・ブランチ保護）、Google Search Console（検索での表示状況の確認。サイトには何も埋め込まない）
 
 ## 運用
 
@@ -30,6 +30,7 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 | `/search/` | `src/pages/search.astro` + `src/client/search.ts` | キーワード・種類・タグによる検索。`?q=` `?kind=` `?tag=` で条件を共有できる |
 | `/search-index.json` | `src/pages/search-index.json.ts` | 検索インデックス（ビルド時に生成） |
 | `/og/default.png` `/og/articles/<slug>.png` `/og/weekly/<weekStart>.png` | `src/pages/og/[...path].png.ts` + `src/lib/og.ts` | 共有したときに出る画像（OGP 画像。1200×630 の PNG）。ビルド時に sharp で作る静的ファイルで、配信に Worker は使わない。記事・Weekly は題とタグ入りの 1 枚ずつ、それ以外のページは共通の 1 枚。文字は `src/og/` に置いたフォント（BIZ UDPGothic。SIL Open Font License）だけで描く |
+| `/googlee0144773869e051b.html` | `public/` + `src/worker.ts` | Google Search Console の所有確認ファイル（消すと確認が外れる）。静的配信は `/〜.html` を `/〜` に転送するので、このパスだけ Worker が転送なしで返す |
 | `/sitemap.xml` `/robots.txt` `/llms.txt` `/llms-full.txt` `/rss.xml` | `src/pages/*.ts` | 検索エンジン・AI 向けのサイトマップ・クロール許可・サイト案内・記事全文・RSS（ビルド時に生成。404・検索は noindex で除外） |
 
 ### コンテンツとデータ
@@ -42,7 +43,7 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 | `src/lib/github.ts` | GitHub 統計（ビルド時に API から取得。公開リポジトリのみ） | |
 
 ### コード構成
-- `src/worker.ts`: Worker のエントリ。`wrangler.jsonc` の `run_worker_first: ["/api/*"]` で `/api/*` だけを処理し、それ以外は静的ファイルをそのまま返す（Worker の実行回数を使わない）
+- `src/worker.ts`: Worker のエントリ。`wrangler.jsonc` の `run_worker_first` で `/api/*`（と Search Console の所有確認ファイル）だけを処理し、それ以外は静的ファイルをそのまま返す（Worker の実行回数を使わない）
 - `src/layouts/Base.astro`: 全ページ共通（head、タブ、フッター、本番だけ Web Analytics と `/api/pv` への記録）。head に canonical（常に本番 URL）・OGP（画像は `image` で渡したパス。既定は `/og/default.png`）・JSON-LD を出す
 - `src/lib/seo.ts`: 構造化データ（JSON-LD。トップは ProfilePage、一覧は CollectionPage、詳細は TechArticle、パンくずは BreadcrumbList）の組み立てと、`<script type="application/ld+json">` に安全に埋め込むためのエスケープ（`jsonLd()`）
 - `src/components/`: `SiteNav`（タブ）、`PageHeader`（見出し）、`PostCards`（トップのカード）、`PostList`（一覧）、`TagList`（タグ → タグ検索へのリンク）
