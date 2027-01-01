@@ -25,14 +25,14 @@ description: データ基盤・OSS・AI×データ・注目記事の Weekly Tech
 
 ## 1. 対象週と準備
 1. 引数で週が指定されていなければ、**直前に終わった週**（実行日の前週の月曜〜日曜）を対象にする。
-2. `src/content/weekly/<weekStart>.md` がすでにあれば作り直しか確認する（ルーティン実行時はスキップして終了）。
+2. `src/content/weekly/<weekStart>.md` がすでにあれば、作り直すのかをユーザーに確認する。
 3. `git checkout main && git pull` してから、ブランチ `weekly/<weekStart>` を作る。
 4. 直近2週分のレポートを読み、続報が必要な項目（Preview→GA の予告、廃止日など）を控える。
 
 ## 2. 情報収集
 `scripts/weekly/sources.mjs` の情報源を順に確認し（`node scripts/weekly/collect.mjs --week <weekStart>` で対象週の候補一覧を取れる）、**対象週に公開・更新されたもの**だけを集める。
 - 製品リリースノート: ページを取得し、日付が対象週の項目を抜き出す。
-- OSS: `gh api repos/<owner>/<repo>/releases?per_page=10` で `published_at` が対象週のリリースを取る（pre-release は「RC」と明記）。
+- OSS: `gh api repos/<owner>/<repo>/releases?per_page=10` で `published_at` が対象週のリリースを取る（pre-release は、種別を `プレリリース` にする）。
 - AI×データ: 製品リリースノートの AI 関連と、sources.mjs の ai 区分。
 - ブログ: 対象週の記事から、データ基盤エンジニアにとって**実務上の学びがあるもの**を選ぶ。**海外（sources.mjs の region: global）から3本、国内（region: ja）から2本**。製品・OSS の公式ブログ（設計・内部構造・性能検証・移行手順）と企業の技術ブログの事例は一次情報として優先する。イベント告知・顧客ロゴの紹介・キャンペーンだけの記事、入門の焼き直しは除外。
 - 更新がなかった情報源・取得できなかった情報源は、PR の本文に書く（レポートには載せない）。
@@ -66,7 +66,7 @@ highlights:
   - <注目ポイント1: 何が起きたか — なぜ重要か（プレーンテキスト、80字以内）>
   - <注目ポイント2>
   - <注目ポイント3>
-tags: [<本文に登場する主な製品・OSS名。表記は既存レポートに合わせる>]
+tags: [<本文に登場する主な製品・OSS名。表記は既存レポートに合わせる（表記がゆれると、Topics のページが分かれる）>]
 ---
 
 ## 今週のアクション
@@ -148,7 +148,7 @@ node -e 'import("./scripts/weekly/books.mjs").then(async (m) => { const fs = awa
 **表とバッジの決まり**
 - ステータス・種別は `` `GA` `` のようにコードの記法で書く。ページでは色付きのバッジになる（`src/lib/weekly-html.ts`。対応表にない語はバッジにならない）
 - 表のセルには改行を入れない。セルの中の `|` は `\|` と書く
-- 表の 1 列目の見出し（種別／技術／プロジェクト／ステータス／提供元）は変えない（表ごとの体裁をこの見出しで決めている）
+- 表の見出しは変えない。1 列目の見出し（種別／技術／プロジェクト／ステータス／提供元）で表ごとの体裁を決めていて（`src/lib/weekly-html.ts`）、「技術ウォッチ」と「OSS リリース」の表は、すべての列の見出しを年表（`/tags/<技術>/`）が読んでいる（`src/lib/watch.ts`）
 - スマホ幅では、表の 1 行が縦に並んだ 1 つのまとまりになる。列を足すと崩れるので、列は増やさない
 
 分量の目安は本文 5,000〜10,000 字。重要度の低い項目は「その他」にまとめて1行にし、リンクだけ並べる。
@@ -162,6 +162,6 @@ node -e 'import("./scripts/weekly/books.mjs").then(async (m) => { const fs = awa
 2. `/prepush-security-review` を実行し、`.security-review/<SHA>.md` に PASS を出す（コンテンツだけの変更なので、A: 出力・F: 情報漏えいを重点的に見る）。
 3. `git push -u origin weekly/<weekStart>`
 4. PR テンプレートに沿って PR を作る（タイトル: `weekly: <weekStart>週のテックレポート`）。本文に、確認してほしい点（判断に迷った項目）があれば書く。
-5. 診断レポートを PR にコメントする。
+5. 診断レポートを PR にコメントする。SNS で紹介する文も添える: `node scripts/weekly/sns.mjs src/content/weekly/<weekStart>.md --comment > <一時ファイル>` の出力を `gh pr comment --body-file` で投稿する（自動生成の PR と同じ。投稿は人が行う）。
 6. 再確認: 自動生成の PR に内容の確認（AI）の指摘が出ていて直したときは、push したあとに、別のエージェントへ「文と出典」だけを渡して、すべての文を出典と突き合わせさせる（`scripts/weekly/review.mjs` の `extractClaims`・`buildInput` で入力を作れる）。指摘が残れば、直して再度確認する。
-7. マージ: Weekly の PR は、内容を確認したうえで自動でマージしてよい（ユーザーの方針。`CLAUDE.md` の「運用」）。一次情報と照らして書いた内容に判断に迷った項目がなく、PR の変更が `src/content/weekly/<weekStart>.md` だけで、CI（`build-and-scan`）が通っていれば、`gh pr merge --squash` でマージする。判断に迷った項目があるときはマージせず、ユーザーに確認する。
+7. マージ: Weekly の PR は、内容を確認したうえで自動でマージしてよい（ユーザーの方針。`CLAUDE.md` の「運用」）。一次情報と照らして書いた内容に判断に迷った項目がなく、PR の変更が `src/content/weekly/<weekStart>.md` だけで、CI（`build-and-scan`）が通っていれば、`gh pr merge --squash --match-head-commit <確認したコミットの SHA>` でマージする（確認したあとに別のコミットが積まれていたら、マージされない）。判断に迷った項目があるときはマージせず、ユーザーに確認する。

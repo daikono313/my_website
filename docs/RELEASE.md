@@ -7,7 +7,7 @@
 | 3 | push | `git push`。レポートが PASS でない／自動検査失敗ならブロック | `.githooks/pre-push`、Claude hook（`--no-verify` 禁止） |
 | 4 | PR | テンプレートに沿って作成し、診断レポートを PR コメントに投稿 | `.github/pull_request_template.md` |
 | 5 | CI・プレビュー | build + `scripts/security-scan.sh`。通過後、Workers Preview（`pr-<番号>-de.<subdomain>.workers.dev`）を作成・更新して URL を PR にコメント。PR を閉じると削除 | `.github/workflows/ci.yml` |
-| 6 | マージ | CI green・プレビュー確認・セルフレビュー後に squash merge | ブランチ保護（PR 必須・`build-and-scan` 必須・管理者にも適用・force push 禁止） |
+| 6 | マージ | CI green・プレビュー確認・セルフレビュー後に squash merge。重要な変更は人がマージし、それ以外は CI が通れば Claude がマージしてよい（何が重要な変更かは `CLAUDE.md` の「運用」）。ブランチが `main` より古いとマージできないので、`main` を取り込む（SHA が変わるので、診断レポートを作り直して push する） | ブランチ保護（PR 必須・`build-and-scan` 必須・`main` への追従が必須・管理者にも適用・force push 禁止） |
 | 7 | デプロイ | `main` push で Cloudflare Workers へ自動デプロイ。毎日 06:00 JST に GitHub 活動を再取得して再デプロイ | `.github/workflows/deploy.yml` |
 | 8 | 確認・切り戻し | 本番 URL 表示確認。問題時は `git revert` → PR、緊急時は `npx wrangler rollback` | Cloudflare バージョン管理 |
 
@@ -27,7 +27,7 @@
 | # | 実施内容 | 担保する仕組み |
 |---|----------|----------------|
 | 1 | 毎日 04:37 JST に `audit-fix.yml` が `npm audit` を調べ、`npm audit fix --package-lock-only` を試す（パッケージはインストールしない） | GitHub Actions（schedule）。手動実行は Actions 画面から |
-| 2 | lock ファイルの更新だけで直せたら、`fix/npm-audit-auto` ブランチで PR を作る（開いている PR があれば更新する）。CI（`build-and-scan`・Preview）で確かめ、人がマージする | `scripts/audit-fix.mjs`、ブランチ保護 |
+| 2 | lock ファイルの更新だけで直せたら、`fix/npm-audit-auto` ブランチで PR を作る（開いている PR があれば更新する）。CI（`build-and-scan`・Preview）で確かめてマージする（lock ファイルだけの更新は重要な変更に当たらないので、Claude がマージしてよい） | `scripts/audit-fix.mjs`、ブランチ保護 |
 | 3 | high 以上が自動では直せずに残ったら、Issue を作る。この状態では `security-scan` の `npm audit (high+)` が失敗し、デプロイと Weekly の生成が止まる。`package.json` の `overrides` で、修正済みの版が入る組み合わせに固定する（例: #44、#55）。`npm audit fix --force` はそのまま使わない | Issue（high 以上の報告がなくなると自動で閉じる） |
 
 - 無料枠: 公開リポジトリの GitHub Actions だけを使う（追加のサービスなし）
