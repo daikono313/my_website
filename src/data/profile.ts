@@ -7,7 +7,7 @@ export const profile = {
   title: "Data Engineer",
   titleJa: "データエンジニア", // 検索結果のタイトル・構造化データに使う
   // サイトで扱っている分野（トップのタイトル・description と構造化データの knowsAbout に使う）
-  topics: ["データ基盤", "AI エージェント", "データエンジニアリング"],
+  topics: ["データ基盤", "データエンジニアリング"],
   githubUser: "daikono313",
   summary:
     "データ基盤の設計・構築・運用を専門とするエンジニア。",
