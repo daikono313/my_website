@@ -2,28 +2,86 @@
 import Base from "../../layouts/Base.astro";
 import PageHeader from "../../components/PageHeader.astro";
 import { profile } from "../../data/profile";
-import { getAllPosts } from "../../lib/posts";
-import { groupByTag, isIndexableTag } from "../../lib/tags";
+import { getWeeklies } from "../../lib/posts";
+import { getTagPages, getTimelines, isIndexableTagPage, weekCount } from "../../lib/watch";
 import { collectionLd } from "../../lib/seo";
 
-// タグの一覧。各タグのページ（/tags/<slug>/）への入口
-const groups = groupByTag(await getAllPosts());
-const description = `${profile.name} の技術記事と Weekly Tech Note を、タグ（製品・技術の名前）ごとに探せる一覧。${groups.slice(0, 5).map((g) => g.name).join("・")} など ${groups.length} 個のタグがあります。`;
+// タグの一覧。各タグのページ（/tags/<slug>/）への入口。
+// 上に、毎週追っている技術の「技術 × 週」の濃淡の表（どの技術がいつ動いたか）を置く
+const pages = (await getTagPages()).sort((a, b) => b.posts.length - a.posts.length || a.name.localeCompare(b.name));
+const tagged = pages.filter((p) => p.posts.length > 0);
+
+const weeks = [...(await getWeeklies())].reverse(); // 古い順
+const md = (d: Date) => d.toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric" });
+const rows = (await getTimelines())
+  .map((t) => {
+    const counts = weeks.map((w) => {
+      const entry = t.weeks.find((x) => x.id === w.id);
+      return { week: w, n: entry ? weekCount(entry) : 0, releases: entry?.releases.length ?? 0, note: (entry?.note.length ?? 0) > 0 };
+    });
+    return { ...t, counts, total: counts.reduce((n, c) => n + c.n, 0) };
+  })
+  .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+// 項目の数 → 濃さ（0〜4）
+const level = (n: number) => (n === 0 ? 0 : n === 1 ? 1 : n === 2 ? 2 : n <= 4 ? 3 : 4);
+const tip = (name: string, c: (typeof rows)[number]["counts"][number]) =>
+  `${name}・${md(c.week.data.weekStart)} の週: ${c.n === 0 ? "動きなし" : [c.releases && `リリース ${c.releases} 件`, c.note && "動きの要約あり"].filter(Boolean).join("、")}`;
+
+const description = `${profile.name} の技術記事と Weekly Tech Note を、タグ（製品・技術の名前）ごとに探せる一覧。dbt・Apache Iceberg・DuckDB など、毎週追っている技術の動きの量も週ごとに見られます。`;
 const ld = collectionLd(Astro.site!, {
   url: new URL(Astro.url.pathname, Astro.site),
   name: `Tags｜${profile.name}`,
   description,
-  items: groups.filter(isIndexableTag).map((g) => ({ url: `/tags/${g.slug}/`, name: g.name })),
+  items: pages.filter(isIndexableTagPage).map((p) => ({ url: `/tags/${p.slug}/`, name: p.name })),
 });
 ---
 
-<Base title={`Tags（タグ別の一覧）— ${profile.name}`} description={description} structuredData={[ld]} breadcrumb={[{ name: "Home", path: "/" }, { name: "Tags", path: "/tags/" }]}>
+<Base title={`Tags（タグ別の一覧と、技術ごとの動き）— ${profile.name}`} description={description} structuredData={[ld]} breadcrumb={[{ name: "Home", path: "/" }, { name: "Tags", path: "/tags/" }]}>
   <PageHeader title="Tags">
     <span>製品・技術の名前ごとに、記事と Weekly Tech Note を探せます</span>
   </PageHeader>
-  <section>
+  {rows.length > 0 && (
+    <section aria-labelledby="tags-watch">
+      <h2 id="tags-watch">Tech watch</h2>
+      <p class="timeline-lead">毎週追っている技術の、週ごとの動きの量です。凡例の右側の色ほど、その週のリリースと話題が多かったことを表します。技術の名前から、その技術の年表を開けます。</p>
+      <div class="heat-wrap">
+        <table class="heat">
+          <thead>
+            <tr>
+              <th scope="col">技術</th>
+              {weeks.map((w) => <th scope="col">{md(w.data.weekStart)}</th>)}
+              <th scope="col">合計</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr>
+                <th scope="row"><a href={`/tags/${r.slug}/`}>{r.name}</a></th>
+                {r.counts.map((c) => <td data-l={level(c.n)} data-tip={tip(r.name, c)}><span class="sr-only">{c.n}</span></td>)}
+                <td class="heat-total">{r.total}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="heat-legend">
+        <span>少ない</span>
+        {[0, 1, 2, 3, 4].map((l) => <span class="heat-swatch" data-l={l} />)}
+        <span>多い</span>
+        <span class="heat-note">数えているのは、リリースの数と、その週の動きの要約の有無です。{md(weeks.find((w) => (w.body ?? "").includes("## 技術ウォッチ"))?.data.weekStart ?? weeks[0].data.weekStart)} の週より前は、OSS のリリースだけを数えています。</span>
+      </p>
+    </section>
+  )}
+  <section aria-labelledby="tags-all">
+    <h2 id="tags-all">All tags</h2>
     <div class="tag-filter">
-      {groups.map((g) => <a class="tag-chip" href={`/tags/${g.slug}/`}>{g.name} <span>{g.posts.length}</span></a>)}
+      {tagged.map((p) => <a class="tag-chip" href={`/tags/${p.slug}/`}>{p.name} <span>{p.posts.length}</span></a>)}
     </div>
   </section>
 </Base>
+
+{rows.length > 0 && (
+  <script>
+    import "../../client/tooltip";
+  </script>
+)}

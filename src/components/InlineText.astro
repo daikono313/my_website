@@ -1,0 +1,11 @@
+---
+import type { Inline } from "../lib/watch";
+
+// 文字・リンク・コードの並び（Weekly の表のセルを分解したもの）を、要素として出す。HTML として解釈させない
+interface Props {
+  items: Inline[];
+}
+const { items } = Astro.props;
+---
+
+{items.map((i) => (i.href ? <a href={i.href} rel="noopener">{i.text}</a> : i.code ? <code>{i.text}</code> : <Fragment>{i.text}</Fragment>))}

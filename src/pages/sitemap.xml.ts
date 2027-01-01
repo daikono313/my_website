@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
-import { getArticles, getWeeklies, getAllPosts } from "../lib/posts";
-import { groupByTag, isIndexableTag } from "../lib/tags";
+import { getArticles, getWeeklies } from "../lib/posts";
+import { getTagPages, isIndexableTagPage } from "../lib/watch";
 
 // 検索エンジン向けのサイトマップ（ビルド時に静的生成）。依存を増やさないよう自前で書く
 // 404・検索結果（noindex）は含めない
@@ -9,8 +9,9 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 export const GET: APIRoute = async ({ site }) => {
   const base = site ?? new URL("http://localhost");
   const [articles, weeklies] = await Promise.all([getArticles(), getWeeklies()]);
-  // タグ別の一覧は、投稿が 2 件以上あるものだけ載せる（1 件だけのページは noindex）
-  const tags = groupByTag(await getAllPosts()).filter(isIndexableTag);
+  // タグ別の一覧は、投稿が 2 件以上あるか、年表が 2 週以上あるものだけ載せる（それ以外は noindex）
+  const tags = (await getTagPages()).filter(isIndexableTagPage);
+  const tagDates = (t: (typeof tags)[number]) => [...t.posts.map((p) => p.date), ...(t.timeline?.weeks.map((w) => w.end) ?? [])];
   const latest = (dates: Date[]) => (dates.length ? new Date(Math.max(...dates.map((d) => d.getTime()))) : undefined);
 
   const entries: { path: string; lastmod?: Date }[] = [
@@ -19,8 +20,8 @@ export const GET: APIRoute = async ({ site }) => {
     ...articles.map((a) => ({ path: `/articles/${a.id}/`, lastmod: a.data.updated ?? a.data.date })),
     { path: "/weekly/", lastmod: latest(weeklies.map((w) => w.data.date)) },
     ...weeklies.map((w) => ({ path: `/weekly/${w.id}/`, lastmod: w.data.date })),
-    { path: "/tags/", lastmod: latest(tags.flatMap((t) => t.posts.map((p) => p.date))) },
-    ...tags.map((t) => ({ path: `/tags/${t.slug}/`, lastmod: latest(t.posts.map((p) => p.date)) })),
+    { path: "/tags/", lastmod: latest(tags.flatMap(tagDates)) },
+    ...tags.map((t) => ({ path: `/tags/${t.slug}/`, lastmod: latest(tagDates(t)) })),
     { path: "/contact/" },
     { path: "/privacy/" },
   ];
