@@ -75,9 +75,9 @@ const ld = collectionLd(Astro.site!, {
   )}
   <section aria-labelledby="tags-connections">
     <h2 id="tags-connections">Connections</h2>
-    <p class="timeline-lead">Weekly Tech Note の同じ項目の中で、一緒に語られた製品・技術を線でつないでいます。点はドラッグで動かせます。点にポインターを載せると、その点のつながりだけが残ります。</p>
+    <p class="timeline-lead">Weekly Tech Note の同じ項目の中で一緒に語られた製品・技術を、そのときのテーマと合わせて線でつないでいます（例: AWS — データ連携 — Apache Iceberg）。上のボタンでテーマを選ぶか、点にポインターを載せると、そのつながりだけが残ります。点はドラッグで動かせます。</p>
     <TopicGraph pages={new Set(pages.map((p) => p.slug))} />
-    <p class="heat-legend"><span class="heat-note">一緒に出た回数は、関係の強さそのものではありません。2 つを比べる項目や、並べて挙げる項目でも数えています。3 回未満のつながりは図に出していません。</span></p>
+    <p class="heat-legend"><span class="heat-note">テーマは、項目の文に含まれる言葉から、スクリプトが 1 つだけ選んでいます（AI は使っていません）。おおまかな分類なので、目安として見てください。2 回以上出たつながりだけを図に出しています。</span></p>
   </section>
   <section aria-labelledby="tags-all">
     <h2 id="tags-all">All topics</h2>

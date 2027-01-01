@@ -401,7 +401,10 @@ footer { padding: 40px 0 60px; border-top: 1px solid var(--border); font-family:
 /* 製品・技術のつながりの図（Topics の Connections）。色は 1 色で、技術は塗り・製品は枠で区別する */
 .graph-wrap { overflow-x: auto; max-width: 840px; }
 .graph { display: block; max-width: none; user-select: none; -webkit-user-select: none; }
-.graph line { stroke: var(--accent); stroke-opacity: 0.35; stroke-linecap: round; }
+.graph-edge { fill: none; stroke: var(--accent); stroke-opacity: 0.35; stroke-linecap: round; }
+.graph-label { font-family: var(--sans); font-size: 10px; fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; cursor: default; }
+.graph-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; max-width: 840px; }
+.graph-filter button { font: inherit; font-family: var(--mono); font-size: 0.75rem; background: none; cursor: pointer; }
 .graph-node { cursor: grab; touch-action: none; }
 .graph-node.is-dragging { cursor: grabbing; }
 .graph-node circle { stroke: var(--bg); stroke-width: 2; }
@@ -411,8 +414,14 @@ footer { padding: 40px 0 60px; border-top: 1px solid var(--border); font-family:
 .graph-node a:hover { text-decoration: none; }
 .graph-node a:focus-visible circle { stroke: var(--text); }
 .graph.is-dim .graph-node:not(.is-on) { opacity: 0.25; }
-.graph.is-dim line:not(.is-on) { stroke-opacity: 0.06; }
-.graph line.is-on { stroke-opacity: 0.85; }
+.graph.is-dim .graph-edge:not(.is-on) { stroke-opacity: 0.06; }
+.graph-edge.is-on { stroke-opacity: 0.85; }
+/* ふだんは、2 点の間でいちばん多いテーマだけを出す。点に注目したときは、その点のつながりのテーマをすべて出す */
+.graph-label:not(.primary) { opacity: 0; }
+.graph.is-dim .graph-label:not(.is-on) { opacity: 0; }
+.graph.is-dim .graph-label.is-on { opacity: 1; }
+.graph.is-theme .graph-label { opacity: 0; }
+.graph-label.is-on { fill: var(--text); font-weight: 600; }
 .graph-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 8px 0 0; font-size: 0.75rem; color: var(--muted); max-width: 840px; }
 .graph-key { width: 12px; height: 12px; border-radius: 50%; margin-left: 10px; }
 .graph-key:first-child { margin-left: 0; }

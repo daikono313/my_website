@@ -32,7 +32,7 @@ export function tick(nodes: SimNode[], links: SimLink[], { width, height }: SimS
     const a = nodes[l.a], b = nodes[l.b];
     const dx = b.x - a.x, dy = b.y - a.y;
     const dist = Math.hypot(dx, dy) || 1;
-    const rest = Math.max(95, 210 - l.w * 5);
+    const rest = Math.max(120, 240 - l.w * 5);
     const pull = ((dist - rest) / dist) * 0.045 * alpha;
     if (!a.fixed) { a.vx += dx * pull; a.vy += dy * pull; }
     if (!b.fixed) { b.vx -= dx * pull; b.vy -= dy * pull; }
@@ -44,7 +44,7 @@ export function tick(nodes: SimNode[], links: SimLink[], { width, height }: SimS
       let dx = b.x - a.x, dy = b.y - a.y;
       let dist = Math.hypot(dx, dy);
       if (dist < 0.01) { dx = (i % 2 ? 1 : -1) * 0.5; dy = 0.5; dist = Math.hypot(dx, dy); }
-      const push = (14000 / (dist * dist)) * alpha;
+      const push = (24000 / (dist * dist)) * alpha;
       const ux = dx / dist, uy = dy / dist;
       if (!a.fixed) { a.vx -= ux * push; a.vy -= uy * push; }
       if (!b.fixed) { b.vx += ux * push; b.vy += uy * push; }
@@ -78,4 +78,19 @@ export function settle(nodes: SimNode[], links: SimLink[], size: SimSize, steps 
     tick(nodes, links, size, alpha);
     alpha *= 0.99;
   }
+}
+
+/**
+ * 2 点を結ぶ線の形。同じ 2 点の間に線が複数あるときは、重ならないように弓なりにずらす。
+ * @param k 同じ 2 点の間の何本目か（0 から）  @param n 同じ 2 点の間の線の数
+ * @returns d: SVG の path の d 属性、mx・my: 線のまん中（テーマの名前を置く位置）
+ */
+export function curve(ax: number, ay: number, bx: number, by: number, k: number, n: number): { d: string; mx: number; my: number } {
+  const dx = bx - ax, dy = by - ay;
+  const dist = Math.hypot(dx, dy) || 1;
+  const offset = (k - (n - 1) / 2) * 24; // まん中を基準に、左右へ 24px ずつずらす
+  const cx = (ax + bx) / 2 + (-dy / dist) * offset;
+  const cy = (ay + by) / 2 + (dx / dist) * offset;
+  const f = (v: number) => v.toFixed(1);
+  return { d: `M${f(ax)} ${f(ay)}Q${f(cx)} ${f(cy)} ${f(bx)} ${f(by)}`, mx: (ax + 2 * cx + bx) / 4, my: (ay + 2 * cy + by) / 4 };
 }
