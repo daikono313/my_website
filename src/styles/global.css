@@ -112,6 +112,18 @@ h2::before { content: "## "; color: var(--accent); }
 .card .desc { font-size: 0.88rem; color: var(--muted); flex: 1; }
 .card .meta { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); display: flex; gap: 12px; }
 .more { margin: 16px 0 0; font-size: 0.9rem; }
+.section-lead { margin: -12px 0 16px; font-size: 0.88rem; color: var(--muted); }
+.contact-topics { margin: 0 0 16px; padding-left: 1.2em; font-size: 0.92rem; }
+.contact-topics li { margin: 4px 0; }
+/* 見出しの右に置くボタン（Weekly の「RSS で購読」）。狭い画面では見出しの下に回る */
+.hero-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+.hero-action { padding-bottom: 6px; }
+/* 記事: コードブロックの「コピー」ボタン */
+.code-wrap { position: relative; }
+.code-copy { position: absolute; top: 8px; right: 8px; font-family: var(--mono); font-size: 0.72rem; padding: 3px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted); cursor: pointer; opacity: 0; transition: opacity 0.15s; }
+.code-wrap:hover .code-copy, .code-copy:focus-visible { opacity: 1; }
+.code-copy:hover { color: var(--accent); border-color: var(--accent); }
+@media (hover: none) { .code-copy { opacity: 1; } }
 /* カードと、その下に添えるリンク（Projects の解説記事） */
 .card-group { display: flex; flex-direction: column; gap: 6px; }
 .card-group .card { flex: 1; }
@@ -332,10 +344,20 @@ footer { padding: 40px 0 60px; border-top: 1px solid var(--border); font-family:
 .toc { max-width: 720px; margin: 16px 0 8px; padding: 14px 20px; border: 1px solid var(--border); border-radius: 8px; }
 .toc h2 { margin: 0 0 6px; font-size: 0.95rem; }
 .toc h2::before { content: none; }
-.toc ol { margin: 0; padding-left: 1.2em; font-size: 0.9rem; }
+/* 番号は ## の見出しだけに振る（### を数えると、番号が 3 → 8 のように飛ぶ） */
+.toc ol { margin: 0; padding-left: 0; font-size: 0.9rem; list-style: none; counter-reset: toc; }
 .toc li { margin: 3px 0; }
-.toc li.depth-3 { list-style: none; margin-left: 1em; font-size: 0.85rem; }
+.toc li.depth-2 { counter-increment: toc; padding-left: 1.5em; text-indent: -1.5em; }
+.toc li.depth-2::before { content: counter(toc) ". "; color: var(--muted); font-variant-numeric: tabular-nums; }
+.toc li.depth-3 { padding-left: 2.8em; font-size: 0.85rem; }
 .toc a { color: var(--text); }
+.toc a[aria-current="true"] { color: var(--accent); font-weight: 600; }
+/* 広い画面（1400px 以上）では、目次を本文の右の余白に固定して、読んでいる間ずっと見えるようにする */
+@media (min-width: 1400px) {
+  .toc { position: fixed; top: 96px; left: calc(50% + 440px + 28px); width: 230px; max-height: calc(100vh - 140px); overflow-y: auto; margin: 0; padding: 12px 14px; font-size: 0.85rem; background: var(--bg); }
+  .toc ol { font-size: 0.82rem; }
+  .toc li.depth-3 { font-size: 0.8rem; padding-left: 2.4em; }
+}
 /* 記事末尾の著者紹介 */
 .author-box { max-width: 720px; margin: 8px 0 32px; padding: 16px 20px; border-radius: 8px; background: var(--surface); }
 .author-box p { margin: 0; }

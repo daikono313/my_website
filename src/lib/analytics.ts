@@ -84,14 +84,22 @@ function fold(items: Map<string, number>, min: number): Ranked[] {
   return other > 0 ? [...kept, { label: OTHER, views: other }] : kept;
 }
 
-/**
- * 直近 30 日の集計を返す。
- * @param host 本番のホスト名（Preview・ローカルの記録を除くため）
- * @param knownPages 実在するページ（パス → 表示名）。ここにないパスは数えない
- */
-export async function getAnalytics(host: string, knownPages: Map<string, string>): Promise<Analytics | null> {
-  if (!token || !account || !/^[a-z0-9.-]+$/.test(host)) return null;
+type Rows = Record<string, unknown>[];
+type Raw = { daily: Rows; pages: Rows; refs: Rows; devices: Rows };
 
+// SQL API への問い合わせは、1 回のビルドで 1 度だけ行う（Stats とトップページで同じ結果を使う）
+const rawByHost = new Map<string, Promise<Raw | null>>();
+function getRaw(host: string): Promise<Raw | null> {
+  if (!token || !account || !/^[a-z0-9.-]+$/.test(host)) return Promise.resolve(null);
+  let raw = rawByHost.get(host);
+  if (!raw) {
+    raw = fetchRaw(host);
+    rawByHost.set(host, raw);
+  }
+  return raw;
+}
+
+async function fetchRaw(host: string): Promise<Raw | null> {
   // 本番ホストだけ・bot を除く。日付は日本時間
   const human = `blob5 = '${host}' AND blob4 != 'bot'`;
   const since = (days: number) => `timestamp > NOW() - INTERVAL '${days}' DAY`;
@@ -101,7 +109,33 @@ export async function getAnalytics(host: string, knownPages: Map<string, string>
     query(`SELECT blob2 AS referrer, SUM(_sample_interval) AS views FROM my_website_pageviews WHERE ${human} AND blob2 != '' AND ${since(30)} GROUP BY referrer ORDER BY views DESC LIMIT 300`),
     query(`SELECT blob4 AS device, SUM(_sample_interval) AS views FROM my_website_pageviews WHERE ${human} AND ${since(30)} GROUP BY device ORDER BY views DESC`),
   ]);
-  if (!daily || !pages || !refs || !devices) return null;
+  return daily && pages && refs && devices ? { daily, pages, refs, devices } : null;
+}
+
+/**
+ * 直近 30 日の、ページごとの表示数（パス → 表示数）。実在するページ（knownPaths）だけを返す。
+ * トップページの「よく読まれている記事」に使う
+ */
+export async function getPageViews(host: string, knownPaths: Set<string>): Promise<Map<string, number> | null> {
+  const raw = await getRaw(host);
+  if (!raw) return null;
+  const views = new Map<string, number>();
+  for (const r of raw.pages) {
+    const path = String(r.path);
+    if (knownPaths.has(path)) views.set(path, (views.get(path) ?? 0) + num(r.views));
+  }
+  return views;
+}
+
+/**
+ * 直近 30 日の集計を返す。
+ * @param host 本番のホスト名（Preview・ローカルの記録を除くため）
+ * @param knownPages 実在するページ（パス → 表示名）。ここにないパスは数えない
+ */
+export async function getAnalytics(host: string, knownPages: Map<string, string>): Promise<Analytics | null> {
+  const raw = await getRaw(host);
+  if (!raw) return null;
+  const { daily, refs, devices } = raw;
 
   // 日別: 今日（日本時間）までの 37 日分を、記録のない日を 0 で埋めて並べる
   const now = new Date();
@@ -116,11 +150,7 @@ export async function getAnalytics(host: string, knownPages: Map<string, string>
   const days = series.slice(-30);
 
   // ページ: 実在するページだけ。上位 10 件
-  const pageViews = new Map<string, number>();
-  for (const r of pages) {
-    const path = String(r.path);
-    if (knownPages.has(path)) pageViews.set(path, (pageViews.get(path) ?? 0) + num(r.views));
-  }
+  const pageViews = (await getPageViews(host, new Set(knownPages.keys())))!;
   const topPages = [...pageViews]
     .map(([path, views]) => ({ label: knownPages.get(path)!, href: path, views }))
     .sort((a, b) => b.views - a.views || a.href.localeCompare(b.href))
