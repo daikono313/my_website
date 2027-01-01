@@ -398,6 +398,27 @@ footer { padding: 40px 0 60px; border-top: 1px solid var(--border); font-family:
 .heat-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 12px 0 0; font-size: 0.75rem; color: var(--muted); }
 .heat-swatch { width: 14px; height: 14px; border-radius: 3px; background: var(--c0); }
 .heat-note { flex-basis: 100%; margin-top: 4px; }
+/* 製品・技術のつながりの図（Topics の Connections）。色は 1 色で、技術は塗り・製品は枠で区別する */
+.graph-wrap { overflow-x: auto; max-width: 840px; }
+.graph { display: block; max-width: none; user-select: none; -webkit-user-select: none; }
+.graph line { stroke: var(--accent); stroke-opacity: 0.35; stroke-linecap: round; }
+.graph-node { cursor: grab; touch-action: none; }
+.graph-node.is-dragging { cursor: grabbing; }
+.graph-node circle { stroke: var(--bg); stroke-width: 2; }
+.graph-node.tech circle { fill: var(--accent); }
+.graph-node.product circle { fill: var(--surface); stroke: var(--accent); }
+.graph-node text { font-family: var(--sans); font-size: 11px; fill: var(--text); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.graph-node a:hover { text-decoration: none; }
+.graph-node a:focus-visible circle { stroke: var(--text); }
+.graph.is-dim .graph-node:not(.is-on) { opacity: 0.25; }
+.graph.is-dim line:not(.is-on) { stroke-opacity: 0.06; }
+.graph line.is-on { stroke-opacity: 0.85; }
+.graph-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 8px 0 0; font-size: 0.75rem; color: var(--muted); max-width: 840px; }
+.graph-key { width: 12px; height: 12px; border-radius: 50%; margin-left: 10px; }
+.graph-key:first-child { margin-left: 0; }
+.graph-key.tech { background: var(--accent); }
+.graph-key.product { background: var(--surface); border: 2px solid var(--accent); }
+.graph-legend-note { flex-basis: 100%; }
 
 /* 広告（アフィリエイトリンク）の直前に「PR」ラベルを自動で付ける（景品表示法のステルスマーケティング規制への対応）
    本文は [商品名](ASP の URL) と書くだけでよい。新しい ASP を使うときは、そのクリック用 URL のドメインをここと scripts/validate-weekly.mjs の AD_HOSTS に足す */

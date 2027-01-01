@@ -18,7 +18,7 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 | `/api/pv` | `src/worker.ts` + `src/client/pv.ts` | ページ表示の記録（本番のみ）→ Workers Analytics Engine。SQL での分析方法は docs/analytics.md（`npm run pv -- "<SQL>"`。直近 7 日の要約は `npm run pv:report`） |
 | `/stats/` | `src/pages/stats.astro` + `src/lib/analytics.ts` + `src/client/tooltip.ts` | アクセス状況（Stats タブ）。ビルド時に Workers Analytics Engine を集計して埋め込む（毎朝の定期ビルドで更新。noindex）。数字のタイル・日別の棒グラフ（SVG）・よく見られたページ・流入元・端末。公開するのは集計値だけで、国別は出さない。パスは実在するページだけ、流入元は決まった名前だけを出す（docs/analytics.md） |
 | `/search/` | `src/pages/search.astro` + `src/client/search.ts` | キーワード・種類・タグによる検索。`?q=` `?kind=` `?tag=` で条件を共有できる |
-| `/tags/` `/tags/<slug>/` | `src/pages/tags/` + `src/lib/tags.ts` + `src/lib/watch.ts` | 画面上の名前は「Topics」（製品・技術ごとの動きと記事。URL は `/tags/` のまま）。Weekly 一覧の「製品・技術ごとに見る」ボタンとフッターから開く。タグ別の一覧（静的なページなので検索エンジンに載る）。記事と Weekly を分けて並べる。毎週追っている技術（`scripts/weekly/sources.mjs` の `TECHS`）のページには、Weekly の「技術ウォッチ」と「OSS リリース」の表から作った年表（Timeline）を出す。`/tags/` の上には「技術 × 週」の濃淡の表（Tech watch）を出す。投稿が 1 件だけで年表もないタグは noindex で、サイトマップにも載せない。表記ゆれ（Airflow と Apache Airflow など）は `tags.ts` の `ALIASES` で 1 つにまとめる |
+| `/tags/` `/tags/<slug>/` | `src/pages/tags/` + `src/lib/tags.ts` + `src/lib/watch.ts` | 画面上の名前は「Topics」（製品・技術ごとの動きと記事。URL は `/tags/` のまま）。Weekly 一覧の「製品・技術ごとに見る」ボタンとフッターから開く。タグ別の一覧（静的なページなので検索エンジンに載る）。記事と Weekly を分けて並べる。毎週追っている技術（`scripts/weekly/sources.mjs` の `TECHS`）のページには、Weekly の「技術ウォッチ」と「OSS リリース」の表から作った年表（Timeline）を出す。`/tags/` の上には「技術 × 週」の濃淡の表（Tech watch）と、製品・技術のつながりの図（Connections。`src/lib/graph.ts` が Weekly の本文から集計し、`src/client/graph.ts` がブラウザで動かす。点はドラッグできる）を出す。投稿が 1 件だけで年表もないタグは noindex で、サイトマップにも載せない。表記ゆれ（Airflow と Apache Airflow など）は `tags.ts` の `ALIASES` で 1 つにまとめる |
 | `/search-index.json` | `src/pages/search-index.json.ts` | 検索インデックス（ビルド時に生成） |
 | `/og/default.png` `/og/articles/<slug>.png` `/og/weekly/<weekStart>.png` | `src/pages/og/[...path].png.ts` + `src/lib/og.ts` | 共有したときに出る画像（OGP 画像。1200×630 の PNG）。ビルド時に sharp で作る静的ファイルで、配信に Worker は使わない。記事・Weekly は題とタグ入りの 1 枚ずつ、それ以外のページは共通の 1 枚。文字は `src/og/` に置いたフォント（BIZ UDPGothic。SIL Open Font License）だけで描く |
 | `/googlee0144773869e051b.html` | `public/` + `src/worker.ts` | Google Search Console の所有確認ファイル（消すと確認が外れる）。静的配信は `/〜.html` を `/〜` に転送するので、このパスだけ Worker が転送なしで返す |
@@ -47,3 +47,4 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 - `scripts/security-scan.sh`: 機械的に判定できる検査（秘密情報・配信物・CSP・コンテンツの HTML・ソースの書き方・Actions）。pre-push hook と CI から実行する
 - `scripts/dev/screenshot.sh`: ヘッドレスの Chrome でスクリーンショットを撮る（見た目の確認用）
 - `.claude/`: Claude Code 向けの設定。`rules/`（場所ごとのルール）、`skills/`（記事の書き方・Weekly の手動作成・push 前の診断）、`hooks/`（pre-push の検査を迂回する push を止める）
+- `src/lib/force.ts`: 力学配置の計算（点どうしの反発と、つながりの引き合い）。ビルド時の静的な配置（`src/lib/graph.ts`）と、ブラウザでの動き（`src/client/graph.ts`）の両方で使う。ライブラリは使っていない
