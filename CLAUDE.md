@@ -29,6 +29,7 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 | `/api/pv` | `src/worker.ts` + `src/client/pv.ts` | ページ表示の記録（本番のみ）→ Workers Analytics Engine。SQL での分析方法は docs/analytics.md |
 | `/search/` | `src/pages/search.astro` + `src/client/search.ts` | キーワード・種類・タグによる検索。`?q=` `?kind=` `?tag=` で条件を共有できる |
 | `/search-index.json` | `src/pages/search-index.json.ts` | 検索インデックス（ビルド時に生成） |
+| `/og/default.png` `/og/articles/<slug>.png` `/og/weekly/<weekStart>.png` | `src/pages/og/[...path].png.ts` + `src/lib/og.ts` | 共有したときに出る画像（OGP 画像。1200×630 の PNG）。ビルド時に sharp で作る静的ファイルで、配信に Worker は使わない。記事・Weekly は題とタグ入りの 1 枚ずつ、それ以外のページは共通の 1 枚。文字は `src/og/` に置いたフォント（Zen Kaku Gothic New。SIL Open Font License）だけで描く |
 | `/sitemap.xml` `/robots.txt` `/llms.txt` `/llms-full.txt` `/rss.xml` | `src/pages/*.ts` | 検索エンジン・AI 向けのサイトマップ・クロール許可・サイト案内・記事全文・RSS（ビルド時に生成。404・検索は noindex で除外） |
 
 ### コンテンツとデータ
@@ -42,7 +43,7 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 
 ### コード構成
 - `src/worker.ts`: Worker のエントリ。`wrangler.jsonc` の `run_worker_first: ["/api/*"]` で `/api/*` だけを処理し、それ以外は静的ファイルをそのまま返す（Worker の実行回数を使わない）
-- `src/layouts/Base.astro`: 全ページ共通（head、タブ、フッター、本番だけ Web Analytics と `/api/pv` への記録）。head に canonical（常に本番 URL）・OGP・JSON-LD を出す
+- `src/layouts/Base.astro`: 全ページ共通（head、タブ、フッター、本番だけ Web Analytics と `/api/pv` への記録）。head に canonical（常に本番 URL）・OGP（画像は `image` で渡したパス。既定は `/og/default.png`）・JSON-LD を出す
 - `src/lib/seo.ts`: 構造化データ（JSON-LD。トップは ProfilePage、一覧は CollectionPage、詳細は TechArticle、パンくずは BreadcrumbList）の組み立てと、`<script type="application/ld+json">` に安全に埋め込むためのエスケープ（`jsonLd()`）
 - `src/components/`: `SiteNav`（タブ）、`PageHeader`（見出し）、`PostCards`（トップのカード）、`PostList`（一覧）、`TagList`（タグ → タグ検索へのリンク）
 - `src/lib/posts.ts`: 記事とウィークリーを共通の `Post` 型で扱う（一覧・トップ・検索で共用）

@@ -6,6 +6,7 @@ import { profile } from "../../data/profile";
 import PostCards from "../../components/PostCards.astro";
 import { getArticles, getPosts, fmtDate, type ArticleEntry } from "../../lib/posts";
 import { articleLd, faqLd } from "../../lib/seo";
+import { ogPath } from "../../lib/og-path";
 import { render } from "astro:content";
 
 export async function getStaticPaths() {
@@ -36,6 +37,7 @@ const structuredData: object[] = [
     published: d.date,
     modified: d.updated,
     tags: d.tags,
+    image: ogPath("articles", article.id),
   }),
 ];
 if (d.faq?.length) structuredData.push(faqLd(d.faq));
@@ -48,6 +50,7 @@ if (d.faq?.length) structuredData.push(faqLd(d.faq));
   type="article"
   published={d.date}
   modified={d.updated}
+  image={ogPath("articles", article.id)}
   structuredData={structuredData}
   breadcrumb={[{ name: "Home", path: "/" }, { name: "Articles", path: "/articles/" }, { name: d.title, path: Astro.url.pathname }]}
 >
