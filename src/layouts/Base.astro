@@ -4,6 +4,7 @@ import { profile } from "../data/profile";
 import SiteNav from "../components/SiteNav.astro";
 import type { NavKey } from "../lib/nav";
 import { jsonLd, breadcrumbLd } from "../lib/seo";
+import { DEFAULT_OG_PATH, OG_WIDTH, OG_HEIGHT } from "../lib/og-path";
 
 interface Props {
   title: string;
@@ -13,6 +14,8 @@ interface Props {
   type?: "website" | "article";
   published?: Date;
   modified?: Date;
+  /** 共有したときに出る画像（OGP 画像）のパス。記事・ウィークリーの詳細は専用の画像、それ以外は共通の画像 */
+  image?: string;
   /** 検索結果に出さないページ（404・検索結果など） */
   noindex?: boolean;
   /** 構造化データ（JSON-LD）。src/lib/seo.ts で組み立てたものを渡す */
@@ -20,11 +23,13 @@ interface Props {
   /** パンくず。Home から現在のページまで。画面に表示し、BreadcrumbList の構造化データにもする */
   breadcrumb?: { name: string; path: string }[];
 }
-const { title, description = profile.summary, nav, type = "website", published, modified, noindex = false, structuredData = [], breadcrumb } = Astro.props;
+const { title, description = profile.summary, nav, type = "website", published, modified, image = DEFAULT_OG_PATH, noindex = false, structuredData = [], breadcrumb } = Astro.props;
 
 // canonical は常に本番の URL（astro.config.mjs の site）を指す。Preview の URL が検索結果に重複して出ないようにする
 const site = Astro.site ?? new URL(Astro.url.origin);
 const canonical = new URL(Astro.url.pathname, site).href;
+// OGP 画像も本番の URL で指す（SNS は絶対 URL しか読まない）
+const ogImage = new URL(image, site).href;
 const ld = breadcrumb ? [...structuredData, breadcrumbLd(site, breadcrumb)] : structuredData;
 
 // Cloudflare Web Analytics。本番デプロイ時だけ token を渡す（Preview・ローカルでは計測しない）
@@ -49,7 +54,13 @@ const beacon = /^[0-9a-f]{32}$/.test(analyticsToken ?? "") ? JSON.stringify({ to
     <meta property="og:type" content={type} />
     <meta property="og:site_name" content={profile.name} />
     <meta property="og:locale" content="ja_JP" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content={String(OG_WIDTH)} />
+    <meta property="og:image:height" content={String(OG_HEIGHT)} />
+    <meta property="og:image:alt" content={title} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={ogImage} />
     {published && <meta property="article:published_time" content={published.toISOString()} />}
     {modified && <meta property="article:modified_time" content={modified.toISOString()} />}
     <meta name="author" content={profile.name} />
