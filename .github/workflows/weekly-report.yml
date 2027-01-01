@@ -146,6 +146,12 @@ jobs:
           url=$(gh pr create --base main --head "weekly/$WEEK" --title "weekly: $WEEK週のテックレポート" --body-file pr-body.md)
           gh pr comment "$url" --body-file "$report"
           gh pr comment "$url" --body-file review.md
+          # SNS（LinkedIn など）で紹介する文を PR コメントに添える（投稿は人が行う）。作れなくても PR は止めない
+          if node scripts/weekly/sns.mjs "$file" --comment > sns.md; then
+            gh pr comment "$url" --body-file sns.md || echo "::warning::SNS 用の紹介文を PR に投稿できなかった"
+          else
+            echo "::warning::SNS 用の紹介文を作れなかった"
+          fi
           {
             echo "url=$url"
             echo "number=$(gh pr view "$url" --json number --jq .number)"
