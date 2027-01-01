@@ -1,6 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
-import { profile, skills, featuredRepos } from "../data/profile";
+import { profile, skills, featuredRepos, repoArticles } from "../data/profile";
 import { getRepos, getStats } from "../lib/github";
 import PostCards from "../components/PostCards.astro";
 import { getPosts, fmtDate } from "../lib/posts";
@@ -21,6 +21,8 @@ const repos = [
   ...featured,
   ...allRepos.filter((r) => !featuredRepos.includes(r.name) && r.name !== "my_website"),
 ].slice(0, 6);
+// リポジトリの解説記事（公開されているものだけ）
+const articleOf = (repo: string) => articles.find((a) => a.id === repoArticles[repo]);
 
 const fmt = (iso: string) => fmtDate(new Date(iso));
 // コントリビューションの描画は直近約3か月（13週）だけ
@@ -64,15 +66,18 @@ const lastUpdated = [...articles, ...weeklies].map((p) => p.date).sort((a, b) =>
     {repos.length > 0 ? (
       <div class="cards">
         {repos.map((r) => (
-          <a class="card" href={r.url} target="_blank" rel="noopener">
-            <span class="card-title mono">{r.name}</span>
-            <span class="desc">{r.description ?? "—"}</span>
-            <span class="meta">
-              {r.language && <span>{r.language}</span>}
-              <span>★ {r.stars}</span>
-              <span>{fmt(r.updatedAt)}</span>
-            </span>
-          </a>
+          <div class="card-group">
+            <a class="card" href={r.url} target="_blank" rel="noopener">
+              <span class="card-title mono">{r.name}</span>
+              <span class="desc">{r.description ?? "—"}</span>
+              <span class="meta">
+                {r.language && <span>{r.language}</span>}
+                <span>★ {r.stars}</span>
+                <span>{fmt(r.updatedAt)}</span>
+              </span>
+            </a>
+            {articleOf(r.name) && <a class="card-link" href={articleOf(r.name)!.url}>解説記事を読む →</a>}
+          </div>
         ))}
       </div>
     ) : (

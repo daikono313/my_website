@@ -28,6 +28,7 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 | `/weekly/` `/weekly/<weekStart>/` | `src/pages/weekly/` | Weekly Tech Note の一覧と詳細（注目ポイント・節へのリンク・前後の週へのリンク・AI 生成の注記）。本文は 今週のアクション → トレンド → 技術ウォッチ → OSS リリース → リリースノート（製品別）→ AI × データ → Pickup 記事 → 関連書籍（広告）|
 | `/api/pv` | `src/worker.ts` + `src/client/pv.ts` | ページ表示の記録（本番のみ）→ Workers Analytics Engine。SQL での分析方法は docs/analytics.md（`npm run pv -- "<SQL>"`。直近 7 日の要約は `npm run pv:report`） |
 | `/search/` | `src/pages/search.astro` + `src/client/search.ts` | キーワード・種類・タグによる検索。`?q=` `?kind=` `?tag=` で条件を共有できる |
+| `/tags/` `/tags/<slug>/` | `src/pages/tags/` + `src/lib/tags.ts` | タグ別の一覧（静的なページなので検索エンジンに載る）。記事と Weekly を分けて並べる。投稿が 1 件だけのタグは noindex で、サイトマップにも載せない。表記ゆれ（Airflow と Apache Airflow など）は `tags.ts` の `ALIASES` で 1 つにまとめる |
 | `/search-index.json` | `src/pages/search-index.json.ts` | 検索インデックス（ビルド時に生成） |
 | `/og/default.png` `/og/articles/<slug>.png` `/og/weekly/<weekStart>.png` | `src/pages/og/[...path].png.ts` + `src/lib/og.ts` | 共有したときに出る画像（OGP 画像。1200×630 の PNG）。ビルド時に sharp で作る静的ファイルで、配信に Worker は使わない。記事・Weekly は題とタグ入りの 1 枚ずつ、それ以外のページは共通の 1 枚。文字は `src/og/` に置いたフォント（BIZ UDPGothic。SIL Open Font License）だけで描く |
 | `/googlee0144773869e051b.html` | `public/` + `src/worker.ts` | Google Search Console の所有確認ファイル（消すと確認が外れる）。静的配信は `/〜.html` を `/〜` に転送するので、このパスだけ Worker が転送なしで返す |
@@ -46,8 +47,9 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 - `src/worker.ts`: Worker のエントリ。`wrangler.jsonc` の `run_worker_first` で `/api/*`（と Search Console の所有確認ファイル）だけを処理し、それ以外は静的ファイルをそのまま返す（Worker の実行回数を使わない）
 - `src/layouts/Base.astro`: 全ページ共通（head、タブ、フッター、本番だけ Web Analytics と `/api/pv` への記録）。head に canonical（常に本番 URL）・OGP（画像は `image` で渡したパス。既定は `/og/default.png`）・JSON-LD を出す
 - `src/lib/seo.ts`: 構造化データ（JSON-LD。トップは ProfilePage、一覧は CollectionPage、詳細は TechArticle、パンくずは BreadcrumbList）の組み立てと、`<script type="application/ld+json">` に安全に埋め込むためのエスケープ（`jsonLd()`）
-- `src/components/`: `SiteNav`（タブ）、`PageHeader`（見出し）、`PostCards`（トップのカード）、`PostList`（一覧）、`TagList`（タグ → タグ検索へのリンク）
+- `src/components/`: `SiteNav`（タブ）、`PageHeader`（見出し）、`PostCards`（トップのカード）、`PostList`（一覧）、`TagList`（タグ → タグ別の一覧 `/tags/<slug>/` へのリンク）
 - `src/lib/posts.ts`: 記事とウィークリーを共通の `Post` 型で扱う（一覧・トップ・検索で共用）
+- `src/lib/tags.ts`: タグの URL 用の文字列（`tagSlug`）、タグごとのまとめ（`groupByTag`）、タグの重なりで選ぶ関連リンク（`relatedByTags`。記事の詳細に「関連する Weekly Tech Note」、Weekly の詳細に「関連する記事」を出す。重なるものがなければ出さない）
 - `src/styles/global.css`: スタイルはこの1ファイル。色は `:root` の変数で、ダークモードに対応
 - `scripts/weekly/`: Weekly Tech Note の自動生成（`sources.mjs` 情報源と、毎週かならず追う主要な技術 `TECHS`（dbt・dlt・Apache Iceberg など。「技術ウォッチ」の表の行） / `collect.mjs` 収集 / `generate.mjs` Workers AI で生成・描画 / `review.mjs` 生成した文を出典と照らす内容の確認（自動マージしてよいかの判定） / `auto-review.sh` 自動診断レポート / `sns.mjs` SNS（LinkedIn など）で紹介する文。frontmatter の対象期間と注目ポイントから機械的に組み立てて PR コメントに添える。投稿は人が行う）。AI には項目 ID と（照合用の）タイトルだけを返させ、リンクはスクリプトが収集した URL から差し込む。タイトルが一致しない参照は捨てる。リリースのステータス（GA / Public Preview など）と OSS の種別は AI ではなくスクリプトが原文の表記から判定する（`lib.mjs`）。Pickup は海外 3 本と国内 2 本の枠。項目をどの技術に振り分けるかも、AI ではなくスクリプトが決める（`sources.mjs` の `techsOf`。OSS のリリースは repo、それ以外は `TECHS` の語がタイトルにあるか、本文に 2 回以上出るとき。本文に 1 回出るだけの項目は振り分けない）
 - `src/lib/weekly-html.ts`: Weekly の本文の HTML に、ビルド時に class を付ける（`` `GA` `` などのステータスを色付きのバッジに、表を `wk-table` に）。差し込むのは対応表にある固定の class 名だけ。Markdown の処理系（Sätteri）は rehype プラグインを使えないので、ページ側（`src/pages/weekly/[...slug].astro`）で `set:html` する

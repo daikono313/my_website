@@ -1,5 +1,7 @@
 ---
-// タグをタグ検索へのリンクとして表示する
+// タグを、タグ別の一覧ページ（/tags/<slug>/）へのリンクとして表示する
+import { tagPath } from "../lib/tags";
+
 interface Props {
   tags: string[];
 }
@@ -8,6 +10,6 @@ const { tags } = Astro.props;
 
 {tags.length > 0 && (
   <ul class="tags">
-    {tags.map((t) => <li><a href={`/search/?tag=${encodeURIComponent(t)}`}>{t}</a></li>)}
+    {tags.map((t) => <li><a href={tagPath(t)}>{t}</a></li>)}
   </ul>
 )}

@@ -3,7 +3,9 @@ import Base from "../../layouts/Base.astro";
 import PageHeader from "../../components/PageHeader.astro";
 import TagList from "../../components/TagList.astro";
 import { profile } from "../../data/profile";
-import { getWeeklies, fmtDate, fmtPeriod, type WeeklyEntry } from "../../lib/posts";
+import { getWeeklies, getPosts, fmtDate, fmtPeriod, type WeeklyEntry } from "../../lib/posts";
+import PostCards from "../../components/PostCards.astro";
+import { relatedByTags } from "../../lib/tags";
 import { render } from "astro:content";
 import { articleLd } from "../../lib/seo";
 import { ogPath } from "../../lib/og-path";
@@ -24,6 +26,8 @@ const sections = headings.filter((h) => h.depth === 2);
 // 本文は、Markdown から作られた HTML に class を付けてから出す（ステータスのバッジと表の体裁。src/lib/weekly-html.ts）
 const html = weekly.rendered?.html ? decorateWeeklyHtml(weekly.rendered.html) : null;
 const d = weekly.data;
+// 関連する記事: タグが重なる技術記事を、重なりの多い順・新しい順に 3 件。重なる記事がなければ出さない
+const relatedArticles = relatedByTags(d.tags, await getPosts("articles"));
 const ld = articleLd(Astro.site!, {
   url: new URL(Astro.url.pathname, Astro.site),
   title: d.title,
@@ -55,5 +59,11 @@ const ld = articleLd(Astro.site!, {
     {older ? <a href={`/weekly/${older.id}/`}>← {older.data.title}</a> : <span />}
     {newer ? <a href={`/weekly/${newer.id}/`}>{newer.data.title} →</a> : <span />}
   </nav>
+  {relatedArticles.length > 0 && (
+    <section class="related" aria-labelledby="related-articles-title">
+      <h2 id="related-articles-title">関連する記事</h2>
+      <PostCards posts={relatedArticles} total={relatedArticles.length} moreHref="/articles/" empty="" />
+    </section>
+  )}
   <p class="ai-note">このレポートは AI が公開情報をもとに作成し、出典と食い違いがないかを AI が確認したうえで自動で公開しています（人による確認を経ていない場合があります）。正確な情報は各リンク先の一次情報を確認してください。</p>
 </Base>
