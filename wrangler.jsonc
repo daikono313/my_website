@@ -1,13 +1,13 @@
 {
   "name": "de",
   "compatibility_date": "2026-10-01",
-  // /api/* だけ Worker（src/worker.ts）を通し、それ以外は静的ファイルをそのまま返す（Worker の実行回数を使わない）
+  // /api/* と、Google Search Console の所有確認ファイルだけ Worker（src/worker.ts）を通し、それ以外は静的ファイルをそのまま返す（Worker の実行回数を使わない）
   "main": "src/worker.ts",
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/googlee0144773869e051b.html"]
   },
   // Secrets（ダッシュボードで「シークレット」として設定）: TURNSTILE_SECRET_KEY / CONTACT_GAS_URL / CONTACT_GAS_SECRET
   // ※ ダッシュボードで「変数」（平文）として追加したものは、次の wrangler deploy で消える。必ずシークレットにする
