@@ -417,7 +417,7 @@ footer { padding: 40px 0 60px; border-top: 1px solid var(--border); font-family:
 .graph.is-dim .graph-edge:not(.is-on) { stroke-opacity: 0.06; }
 .graph-edge.is-on { stroke-opacity: 0.85; }
 /* ふだんは、2 点の間でいちばん多いテーマだけを出す。点に注目したときは、その点のつながりのテーマをすべて出す */
-.graph-label:not(.primary) { opacity: 0; }
+.graph-label:not(.primary), .graph-label.is-clash { opacity: 0; }
 .graph.is-dim .graph-label:not(.is-on) { opacity: 0; }
 .graph.is-dim .graph-label.is-on { opacity: 1; }
 .graph.is-theme .graph-label { opacity: 0; }

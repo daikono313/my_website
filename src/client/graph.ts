@@ -3,7 +3,7 @@
 // - 点はドラッグで動かせる。点にポインターを載せる・フォーカスすると、その点のつながりだけを残す
 // - 上のボタンでテーマを選ぶと、そのテーマのつながりだけを残す
 // 位置は SVG の属性（transform・d・x・y）で指定する。文字列を HTML として組み立てる処理はない
-import { curve, placeOnCircle, settle, tick, type SimLink, type SimNode } from "../lib/force";
+import { curve, placeLabels, placeOnCircle, settle, textWidth, tick, type SimLink, type SimNode } from "../lib/force";
 
 const svg = document.querySelector<SVGSVGElement>("svg[data-graph]");
 if (svg) start(svg);
@@ -30,14 +30,28 @@ function start(svg: SVGSVGElement) {
   const links = [...byPair.values()];
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  // 文字の幅は、ビルド時と同じ見積もりを使う（文字の大きさは global.css の .graph-label が 10px、.graph-node text が 11px）
+  const labelWidths = labelEls.map((el) => textWidth(el.textContent ?? "", 10));
+  const nameWidths = nodeEls.map((el) => textWidth(el.querySelector("text")?.textContent ?? "", 11));
+  const primary = edges.map((e, k) => k).filter((k) => edges[k].k === 0); // ふだん出しているテーマ名（2 点の間でいちばん多いもの）
+
   const render = () => {
     nodeEls.forEach((el, i) => el.setAttribute("transform", `translate(${nodes[i].x.toFixed(1)} ${nodes[i].y.toFixed(1)})`));
-    edges.forEach((e, k) => {
+    const mids = edges.map((e, k) => {
       const a = nodes[e.a], b = nodes[e.b];
       const c = curve(a.x, a.y, b.x, b.y, e.k, e.n);
       edgeEls[k].setAttribute("d", c.d);
-      labelEls[k]?.setAttribute("x", c.mx.toFixed(1));
-      labelEls[k]?.setAttribute("y", (c.my + 3).toFixed(1));
+      return c;
+    });
+    // テーマ名は枠の中に収め、点やほかのテーマ名と重なるものは、ふだんは出さない（is-clash）
+    const obstacles = nodes.map((n, i) => ({ x: n.x, y: n.y, r: n.r, nameWidth: nameWidths[i] }));
+    const placed = placeLabels(primary.map((k) => ({ x: mids[k].mx, y: mids[k].my, w: labelWidths[k], weight: edges[k].w })), obstacles, size);
+    const others = placeLabels(edges.map((_, k) => ({ x: mids[k].mx, y: mids[k].my, w: labelWidths[k], weight: 0 })), [], size);
+    edges.forEach((_, k) => {
+      const at = primary.indexOf(k);
+      labelEls[k]?.setAttribute("x", (at >= 0 ? placed[at].x : others[k].x).toFixed(1));
+      labelEls[k]?.setAttribute("y", (mids[k].my + 3).toFixed(1));
+      labelEls[k]?.classList.toggle("is-clash", at >= 0 && placed[at].hidden);
     });
   };
 

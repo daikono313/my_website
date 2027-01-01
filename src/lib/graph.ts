@@ -5,18 +5,21 @@
 import { TECHS } from "../../scripts/weekly/sources.mjs";
 import { getWeeklies } from "./posts";
 import { tagSlug } from "./tags";
-import { curve, placeOnCircle, settle, type SimLink, type SimNode } from "./force";
+import { curve, placeLabels, placeOnCircle, settle, textWidth, type SimLink, type SimNode } from "./force";
 
 export type TopicKind = "tech" | "product";
 export type GraphNode = { id: string; name: string; kind: TopicKind; count: number; x: number; y: number; r: number; pad: number; tip: string };
 /** a・b は nodes の添字。k・n は、同じ 2 点の間の何本目か・全部で何本か（線を弓なりにずらすため） */
-export type GraphEdge = { a: number; b: number; theme: string; count: number; k: number; n: number; d: string; mx: number; my: number };
+export type GraphEdge = { a: number; b: number; theme: string; count: number; k: number; n: number; d: string; mx: number; my: number; clash: boolean }; // clash: テーマ名がほかと重なるので、ふだんは出さない
 export type TopicGraph = { nodes: GraphNode[]; edges: GraphEdge[]; themes: { name: string; edges: number }[]; items: number; weeks: number; width: number; height: number };
 
 /** 図に線として出す、三つ組の回数の下限（1 回だけのものは、たまたま一緒に出ただけのことが多い） */
 export const MIN_EDGE = 2;
 /** 1 項目に出てくる名前がこれより多いときは数えない（製品を並べて挙げただけの項目で、つながりが水増しされるため） */
 const MAX_NAMES = 4;
+/** 図の中の文字の大きさ（px）。src/styles/global.css の .graph-label・.graph-node text と合わせる */
+export const LABEL_FONT = 10;
+export const NAME_FONT = 11;
 export const GRAPH_SIZE = { width: 720, height: 660 };
 
 type Entry = { name: string; kind: TopicKind; match: RegExp; not?: RegExp };
@@ -137,7 +140,7 @@ async function build(): Promise<TopicGraph> {
     const pair = `${s.a}${SEP}${s.b}`;
     const k = seen.get(pair) ?? 0;
     seen.set(pair, k + 1);
-    return { a: index.get(s.a)!, b: index.get(s.b)!, theme: s.theme, count: s.count, k, n: perPair.get(pair)!, d: "", mx: 0, my: 0 };
+    return { a: index.get(s.a)!, b: index.get(s.b)!, theme: s.theme, count: s.count, k, n: perPair.get(pair)!, d: "", mx: 0, my: 0, clash: false };
   });
 
   // 静的な配置: ブラウザと同じ計算を、落ち着くまで進めておく（JavaScript なしでも同じ図が見える）。
@@ -147,6 +150,14 @@ async function build(): Promise<TopicGraph> {
   settle(sim, pairLinks(edges), GRAPH_SIZE);
   nodes.forEach((n, i) => { n.x = Math.round(sim[i].x * 10) / 10; n.y = Math.round(sim[i].y * 10) / 10; });
   for (const e of edges) Object.assign(e, curve(nodes[e.a].x, nodes[e.a].y, nodes[e.b].x, nodes[e.b].y, e.k, e.n));
+  // ふだん出しているテーマ名（2 点の間でいちばん多いもの）のうち、点やほかのテーマ名と重なるものに印を付ける
+  const primary = edges.filter((e) => e.k === 0);
+  const placed = placeLabels(
+    primary.map((e) => ({ x: e.mx, y: e.my, w: textWidth(e.theme, LABEL_FONT), weight: e.count })),
+    nodes.map((n) => ({ x: n.x, y: n.y, r: n.r, nameWidth: textWidth(n.name, NAME_FONT) })),
+    GRAPH_SIZE,
+  );
+  primary.forEach((e, i) => { e.mx = placed[i].x; e.clash = placed[i].hidden; });
 
   const themes = THEMES.map((t) => ({ name: t.name, edges: edges.filter((e) => e.theme === t.name).length })).filter((t) => t.edges > 0);
   return { nodes, edges, themes, items, weeks: weeklies.length, ...GRAPH_SIZE };

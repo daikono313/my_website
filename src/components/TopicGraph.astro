@@ -30,7 +30,7 @@ const label = `製品・技術 ${g.nodes.length} 個のつながりの図。${to
           {g.edges.map((e) => <path class="graph-edge" data-a={e.a} data-b={e.b} data-k={e.k} data-n={e.n} data-w={e.count} data-theme={e.theme} d={e.d} stroke-width={strokeWidth(e.count)} />)}
         </g>
         <g class="graph-labels">
-          {g.edges.map((e) => <text class:list={["graph-label", { primary: e.k === 0 }]} data-theme={e.theme} data-tip={triple(e)} x={e.mx.toFixed(1)} y={(e.my + 3).toFixed(1)} text-anchor="middle">{e.theme}</text>)}
+          {g.edges.map((e) => <text class:list={["graph-label", { primary: e.k === 0, "is-clash": e.clash }]} data-theme={e.theme} data-tip={triple(e)} x={e.mx.toFixed(1)} y={(e.my + 3).toFixed(1)} text-anchor="middle">{e.theme}</text>)}
         </g>
         <g class="graph-nodes">
           {g.nodes.map((n, i) => (
@@ -54,7 +54,7 @@ const label = `製品・技術 ${g.nodes.length} 個のつながりの図。${to
     <p class="graph-legend">
       <span class="graph-key tech" />毎週追っている技術
       <span class="graph-key product" />製品・サービス
-      <span class="graph-legend-note">線の上の言葉は、その 2 つが一緒に語られたときのテーマです（いちばん多いものを出しています。点にポインターを載せると、ほかのテーマも出ます）。円の大きさは登場した項目の数、線の太さはそのテーマで一緒に出た回数です（{g.weeks} 号・{g.items} 項目から集計）。</span>
+      <span class="graph-legend-note">線の上の言葉は、その 2 つが一緒に語られたときのテーマです（いちばん多いものを出しています。重なって読めなくなるものは出していません。点にポインターを載せると、その点のテーマがすべて出ます）。円の大きさは登場した項目の数、線の太さはそのテーマで一緒に出た回数です（{g.weeks} 号・{g.items} 項目から集計）。</span>
     </p>
     <details class="chart-table">
       <summary>表で見る</summary>

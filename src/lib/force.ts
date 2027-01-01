@@ -94,3 +94,36 @@ export function curve(ax: number, ay: number, bx: number, by: number, k: number,
   const f = (v: number) => v.toFixed(1);
   return { d: `M${f(ax)} ${f(ay)}Q${f(cx)} ${f(cy)} ${f(bx)} ${f(by)}`, mx: (ax + 2 * cx + bx) / 4, my: (ay + 2 * cy + by) / 4 };
 }
+
+/** 文字列の幅のおおよそ（px）。全角は文字の大きさ、半角はその 0.58 倍として数える（ビルド時は実際の幅を測れないので、ブラウザでも同じ見積もりを使う） */
+export function textWidth(text: string, fontSize: number): number {
+  let width = 0;
+  for (const ch of text) width += ch.charCodeAt(0) > 0xff ? fontSize : fontSize * 0.58;
+  return width;
+}
+
+export type EdgeLabel = { x: number; y: number; w: number; weight: number }; // x・y は文字のまん中、w は文字の幅、weight は回数
+export type LabelObstacle = { x: number; y: number; r: number; nameWidth: number }; // 点（円と、その下の名前）
+
+/**
+ * 線の上のテーマ名の置き場所を決める。横の位置を枠の中に収め、点（円と名前）や、先に置いたテーマ名と重なるものは hidden にする。
+ * 回数の多いものから順に場所を取る。戻り値は labels と同じ順
+ */
+export function placeLabels(labels: EdgeLabel[], obstacles: LabelObstacle[], { width }: SimSize): { x: number; hidden: boolean }[] {
+  type Box = { x0: number; x1: number; y0: number; y1: number };
+  const hit = (p: Box, q: Box) => p.x0 < q.x1 && q.x0 < p.x1 && p.y0 < q.y1 && q.y0 < p.y1;
+  const taken: Box[] = [];
+  for (const o of obstacles) {
+    taken.push({ x0: o.x - o.r, x1: o.x + o.r, y0: o.y - o.r, y1: o.y + o.r });
+    taken.push({ x0: o.x - o.nameWidth / 2, x1: o.x + o.nameWidth / 2, y0: o.y + o.r + 3, y1: o.y + o.r + 17 });
+  }
+  const out = labels.map((l) => ({ x: Math.min(Math.max(l.x, l.w / 2 + 2), Math.max(l.w / 2 + 2, width - l.w / 2 - 2)), hidden: false }));
+  const order = labels.map((_, i) => i).sort((i, j) => labels[j].weight - labels[i].weight || i - j);
+  for (const i of order) {
+    const l = labels[i];
+    const box = { x0: out[i].x - l.w / 2 - 2, x1: out[i].x + l.w / 2 + 2, y0: l.y - 7, y1: l.y + 7 };
+    if (taken.some((t) => hit(box, t))) out[i].hidden = true;
+    else taken.push(box);
+  }
+  return out;
+}
