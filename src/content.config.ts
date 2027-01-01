@@ -17,7 +17,7 @@ const articles = defineCollection({
   }),
 });
 
-// Claude ルーティンが毎週生成するテックレポート（ファイル名は週の開始日 YYYY-MM-DD.md）
+// 毎週のテックレポート（GitHub Actions + Workers AI が自動生成。ファイル名は週の開始日 YYYY-MM-DD.md）
 const weekly = defineCollection({
   loader: glob({ pattern: "**/*.md", base: "./src/content/weekly" }),
   schema: z.object({

@@ -63,7 +63,21 @@ for f in $(git ls-files 'src/content/*.md'); do
 done
 [ -z "$bad_content" ] && ok "content: no dangerous HTML / links" || { ng "content"; printf "%s" "$bad_content"; }
 
-# 6. GitHub Actions
+# 6. ソースの書き方（CLAUDE.md の「全体に効くルール」のうち、例外を許さないもの）
+#   - クライアントの JS で、文字列を HTML として組み立てる API を使わない（textContent を使う）
+#   - set:html は、構造化データ（Base.astro）と Weekly の本文（weekly/[...slug].astro）の 2 か所だけ
+#   - インラインの style 属性を書かない（CSP で適用されない）
+if hits=$(git grep -nE 'innerHTML|outerHTML|insertAdjacentHTML|document\.write' -- 'src/client' 'src/**/*.astro' 2>/dev/null); then
+  ng "source: HTML を文字列から組み立てる API（innerHTML など）"; echo "$hits"
+else ok "source: no innerHTML-style APIs"; fi
+if hits=$(git grep -nE 'set:html=' -- 'src' ':!src/layouts/Base.astro' ':!src/pages/weekly/\[...slug\].astro' 2>/dev/null); then
+  ng "source: set:html は許可した 2 か所以外で使えない"; echo "$hits"
+else ok "source: set:html only in allowed files"; fi
+if hits=$(git grep -nE '<[a-zA-Z][^>]*[[:space:]]style=' -- 'src/**/*.astro' 2>/dev/null); then
+  ng "source: インラインの style 属性"; echo "$hits"
+else ok "source: no inline style attributes"; fi
+
+# 7. GitHub Actions
 wf=.github/workflows
 if [ -d $wf ]; then
   unpinned=$(grep -hE '^\s*-?\s*uses:' $wf/*.y*ml | grep -vE '@[0-9a-f]{40}' || true)

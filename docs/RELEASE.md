@@ -7,7 +7,7 @@
 | 3 | push | `git push`。レポートが PASS でない／自動検査失敗ならブロック | `.githooks/pre-push`、Claude hook（`--no-verify` 禁止） |
 | 4 | PR | テンプレートに沿って作成し、診断レポートを PR コメントに投稿 | `.github/pull_request_template.md` |
 | 5 | CI・プレビュー | build + `scripts/security-scan.sh`。通過後、Workers Preview（`pr-<番号>-de.<subdomain>.workers.dev`）を作成・更新して URL を PR にコメント。PR を閉じると削除 | `.github/workflows/ci.yml` |
-| 6 | マージ | CI green・プレビュー確認・セルフレビュー後に squash merge | ブランチ保護（PR 必須・`build-and-scan` 必須・管理者にも適用・force push 禁止） |
+| 6 | マージ | CI green・プレビュー確認・セルフレビュー後に squash merge。ブランチが `main` より古いとマージできないので、`main` を取り込む（SHA が変わるので、診断レポートを作り直して push する） | ブランチ保護（PR 必須・`build-and-scan` 必須・`main` への追従が必須・管理者にも適用・force push 禁止） |
 | 7 | デプロイ | `main` push で Cloudflare Workers へ自動デプロイ。毎日 06:00 JST に GitHub 活動を再取得して再デプロイ | `.github/workflows/deploy.yml` |
 | 8 | 確認・切り戻し | 本番 URL 表示確認。問題時は `git revert` → PR、緊急時は `npx wrangler rollback` | Cloudflare バージョン管理 |
 

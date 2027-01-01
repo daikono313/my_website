@@ -12,7 +12,7 @@ description: push 前の脆弱性診断。git push / PR 作成の前に必ず実
 3. **手動レビュー**: 下の観点を差分→全体の順に確認。各観点を `OK / NG / N/A(理由)` で判定。
    - 「確認できなかった」と「存在しない」を区別する。
 4. **修正**: Critical/High は原則このブランチで修正し、同じ手順で再確認（修正確認は攻撃系と正常系を対にする）。
-5. **レポート出力**: 下のテンプレートで `.security-review/$(git rev-parse HEAD).md` に書く。修正コミットを積んだら HEAD が変わるので再出力。
+5. **レポート出力**: 下のテンプレートで `.security-review/$(git rev-parse HEAD).md` に書く。修正コミットを積んだとき・`main` を取り込んだときは HEAD が変わるので、自動検査をやり直して再出力する。
 6. **PR**: PR 作成後、`gh pr comment <PR> --body-file .security-review/<SHA>.md` で結果を投稿。
 
 ## 観点（MECE）
@@ -29,7 +29,19 @@ description: push 前の脆弱性診断。git push / PR 作成の前に必ず実
 | H | デプロイ・設定 | 秘密情報は Secrets/環境変数のみ、配信物に不要ファイルなし、404/エラー時の挙動、本番設定 |
 | I | ログ・監視 | 機密情報をログに出さない、失敗検知（デプロイ失敗通知等） |
 
-本サイトは静的サイト（サーバー処理・認証・DBなし）のため B/C/E は通常 N/A。ただし機能追加で該当したら必ず確認する。
+ページの配信は静的だが、`/api/*` は Worker（`src/worker.ts`）が処理する。認証とセッションはないので B は通常 N/A。C・E は、Worker・アクセス記録・集計・自動マージの条件を変えたときに確認する。
+
+### このサイトで外部から来る値（観点 A の Source）
+
+差分がこれらを扱うときは、出力先（HTML・属性・URL・ファイルのパス・PR コメント・画像）まで追う。
+
+| 外部から来る値 | 入ってくる場所 |
+|---|---|
+| 問い合わせフォームの入力 | `/api/contact`（`src/worker.ts`） |
+| アクセス記録のパスと流入元（誰でも送れる） | `/api/pv` → Analytics Engine → `src/lib/analytics.ts`・`scripts/analytics/` |
+| AI が外部の情報から生成した Weekly の本文と frontmatter | `src/content/weekly/*.md` → Weekly のページ・`src/lib/watch.ts`（年表）・`scripts/weekly/sns.mjs`（PR コメント）・OGP 画像 |
+| 収集した外部のフィード・ページ | `scripts/weekly/collect.mjs` |
+| GitHub API の応答 | `src/lib/github.ts` |
 
 ## 重大度
 
@@ -53,6 +65,7 @@ Verdict: PASS
 | secret scan | ✅ |
 | npm audit (high+) | ✅ |
 | 配信物（sourcemap/秘密/inline script） | ✅ |
+| ソースの書き方（innerHTML など / set:html / style 属性） | ✅ |
 | Actions（SHA固定/permissions） | ✅ |
 
 ### 観点別
