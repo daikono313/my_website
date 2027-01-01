@@ -1,0 +1,40 @@
+---
+import type { Ranked } from "../lib/analytics";
+
+// 順位つきの横棒（名前・棒・数値を 1 行ずつ）。棒は 1 色で、長さはいちばん大きい値に対する割合
+// 棒の長さは SVG の属性（width="35%"）で指定する（CSP でインラインの style が使えないため）
+interface Props {
+  items: Ranked[];
+  /** 数値の単位（ホバー表示と読み上げに使う） */
+  unit?: string;
+  /** 合計に対する割合も出す */
+  share?: boolean;
+  empty: string;
+}
+const { items, unit = "回", share = false, empty } = Astro.props;
+const max = Math.max(1, ...items.map((i) => i.views));
+const total = Math.max(1, items.reduce((n, i) => n + i.views, 0));
+const pct = (v: number) => Math.round((v / total) * 100);
+const fmt = (n: number) => n.toLocaleString("ja-JP");
+---
+
+{items.length > 0 ? (
+  <ol class="ranked">
+    {items.map((i) => {
+      const value = share ? `${fmt(i.views)}${unit}（${pct(i.views)}%）` : `${fmt(i.views)}${unit}`;
+      return (
+        <li data-tip={`${i.label}: ${value}`}>
+          <span class="ranked-name">{i.href ? <a href={i.href}>{i.label}</a> : i.label}</span>
+          <svg class="ranked-bar" width="100%" height="10" aria-hidden="true" focusable="false">
+            {/* 左端（基準線の側）は四角、右端（値の側）だけ丸める: 丸い棒の左に四角を重ねる */}
+            <rect width={`${Math.max(1, (i.views / max) * 100)}%`} height="10" rx="4" />
+            <rect width="4" height="10" />
+          </svg>
+          <span class="ranked-value">{share ? `${pct(i.views)}%` : fmt(i.views)}</span>
+        </li>
+      );
+    })}
+  </ol>
+) : (
+  <p class="empty">{empty}</p>
+)}

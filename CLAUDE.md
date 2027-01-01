@@ -17,7 +17,7 @@
 
 Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信している。本番は https://de.daisuke-harato.workers.dev
 
-### ページ（上部バー: 左にタブ Home / Articles / Weekly Tech Note / Contact、右に常設の検索欄 → `/search/?q=`）
+### ページ（上部バー: 左にタブ Home / Articles / Weekly Tech Note / Stats / Contact、右に常設の検索欄 → `/search/?q=`）
 | URL | ファイル | 内容 |
 |---|---|---|
 | `/` | `src/pages/index.astro` | Profile（名前・紹介文・リンク）→ Skills → Projects → GitHub 統計 → Articles（最新3件）→ Weekly Tech Note（最新3件）→ Contact（フォームへのリンク） |
@@ -27,6 +27,7 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 | `/articles/` `/articles/<slug>/` | `src/pages/articles/` | 手書きの技術記事の一覧と詳細 |
 | `/weekly/` `/weekly/<weekStart>/` | `src/pages/weekly/` | Weekly Tech Note の一覧と詳細（注目ポイント・節へのリンク・前後の週へのリンク・AI 生成の注記）。本文は 今週のアクション → トレンド → 技術ウォッチ → OSS リリース → リリースノート（製品別）→ AI × データ → Pickup 記事 → 関連書籍（広告）|
 | `/api/pv` | `src/worker.ts` + `src/client/pv.ts` | ページ表示の記録（本番のみ）→ Workers Analytics Engine。SQL での分析方法は docs/analytics.md（`npm run pv -- "<SQL>"`。直近 7 日の要約は `npm run pv:report`） |
+| `/stats/` | `src/pages/stats.astro` + `src/lib/analytics.ts` + `src/client/stats.ts` | アクセス状況（Stats タブ）。ビルド時に Workers Analytics Engine を集計して埋め込む（毎朝の定期ビルドで更新。noindex）。数字のタイル・日別の棒グラフ（SVG）・よく見られたページ・流入元・端末。公開するのは集計値だけで、国別は出さない。パスは実在するページだけ、流入元は決まった名前だけを出す（docs/analytics.md） |
 | `/search/` | `src/pages/search.astro` + `src/client/search.ts` | キーワード・種類・タグによる検索。`?q=` `?kind=` `?tag=` で条件を共有できる |
 | `/tags/` `/tags/<slug>/` | `src/pages/tags/` + `src/lib/tags.ts` | タグ別の一覧（静的なページなので検索エンジンに載る）。記事と Weekly を分けて並べる。投稿が 1 件だけのタグは noindex で、サイトマップにも載せない。表記ゆれ（Airflow と Apache Airflow など）は `tags.ts` の `ALIASES` で 1 つにまとめる |
 | `/search-index.json` | `src/pages/search-index.json.ts` | 検索インデックス（ビルド時に生成） |
@@ -47,7 +48,7 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 - `src/worker.ts`: Worker のエントリ。`wrangler.jsonc` の `run_worker_first` で `/api/*`（と Search Console の所有確認ファイル）だけを処理し、それ以外は静的ファイルをそのまま返す（Worker の実行回数を使わない）
 - `src/layouts/Base.astro`: 全ページ共通（head、タブ、フッター、本番だけ Web Analytics と `/api/pv` への記録）。head に canonical（常に本番 URL）・OGP（画像は `image` で渡したパス。既定は `/og/default.png`）・JSON-LD を出す
 - `src/lib/seo.ts`: 構造化データ（JSON-LD。トップは ProfilePage、一覧は CollectionPage、詳細は TechArticle、パンくずは BreadcrumbList）の組み立てと、`<script type="application/ld+json">` に安全に埋め込むためのエスケープ（`jsonLd()`）
-- `src/components/`: `SiteNav`（タブ）、`PageHeader`（見出し）、`PostCards`（トップのカード）、`PostList`（一覧）、`TagList`（タグ → タグ別の一覧 `/tags/<slug>/` へのリンク）
+- `src/components/`: `SiteNav`（タブ）、`PageHeader`（見出し）、`PostCards`（トップのカード）、`PostList`（一覧）、`RankedBars`（順位つきの横棒。Stats で使う）、`TagList`（タグ → タグ別の一覧 `/tags/<slug>/` へのリンク）
 - `src/lib/posts.ts`: 記事とウィークリーを共通の `Post` 型で扱う（一覧・トップ・検索で共用）
 - `src/lib/tags.ts`: タグの URL 用の文字列（`tagSlug`）、タグごとのまとめ（`groupByTag`）、タグの重なりで選ぶ関連リンク（`relatedByTags`。記事の詳細に「関連する Weekly Tech Note」、Weekly の詳細に「関連する記事」を出す。重なるものがなければ出さない）
 - `src/styles/global.css`: スタイルはこの1ファイル。色は `:root` の変数で、ダークモードに対応
@@ -60,6 +61,7 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 - コンテンツの Markdown: `javascript:` などの危険なリンクは書かない。生の HTML は **記事（articles）だけ** 許可し、`<details>` `<kbd>` `<figure>` `<a>` `<img>`（自サイトの画像と、もしものバナー広告）など表示用のものに限る。`<script>` `<iframe>` `<form>` `<style>` `<svg>` など、`on〜` 属性・`style` 属性は禁止（CSP でも動かない。もしものバナー広告のコードに付く `style="border:none;"` だけは `scripts/security-scan.sh` が例外にする）。AI が生成する Weekly は生の HTML を一切禁止（`scripts/security-scan.sh` が検出する）
 - 広告（アフィリエイトリンク）は ASP の URL だけを Markdown のリンクにする（もしもアフィリエイトのテキストリンクの `href`。`[商品名](https://af.moshimo.com/af/c/click?...)`）。リンクの前に「PR」ラベルが CSS で自動で付く（`src/styles/global.css` の ASP ドメイン一覧。ステマ規制対応。新しい ASP を使うときはドメインを足し、`scripts/weekly/lib.mjs` の `AD_HOSTS` にも足す。リンク確認で広告リンクにアクセスしないため）。バナー広告（画像）は **もしもアフィリエイトだけ・記事（articles）だけ** で、もしもが発行したコードを 1 文字も変えずに貼る（規約で広告ソースの変更・バナーの加工が禁止。大きさは `.prose img` で本文の幅に収まるだけ）。それ以外の ASP の `<img>`・`<script>` は貼らない（CSP で表示されない）。バナーを載せるとページ表示のたびに閲覧者のブラウザがもしもに接続するので、`/privacy/` の記載と合わせておく。Weekly は末尾の「関連書籍」に 1 冊だけ。AI には選ばせず・書かせず、`scripts/weekly/books.mjs` の一覧からスクリプトが選んで、発行された URL をそのまま入れる（直近 3 号と重ならない本を、その週の内容との関係で決める）。本を足すときは、もしもが発行したリンクを `books.mjs` に書く。書き方は skill `seo-aio-article` の「5.1 広告」
 - アクセス記録に IP・UA 全文・リファラーの URL 全体・Cookie を保存しない（docs/analytics.md）
+- アクセス記録のパスと流入元は、誰でも `/api/pv` に送れる値。公開するページ（Stats）にそのまま出さない（実在するページ・決まった名前に当たるものだけを出す）。グラフは SVG の属性と CSS の class で描き、インラインの style を使わない
 - 問い合わせの送信先アドレスは Apps Script のスクリプトプロパティにだけ置く。リポジトリ・Worker・ページに書かない
 
 ## Cloudflare の設定確認（cf CLI）

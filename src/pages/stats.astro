@@ -1,0 +1,164 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHeader from "../components/PageHeader.astro";
+import RankedBars from "../components/RankedBars.astro";
+import { profile } from "../data/profile";
+import { getAllPosts, KINDS } from "../lib/posts";
+import { groupByTag } from "../lib/tags";
+import { getAnalytics } from "../lib/analytics";
+
+// サイトのアクセス状況（ビルド時に集計。毎朝の定期ビルドで更新される）
+const site = Astro.site!;
+const posts = await getAllPosts();
+
+// 実在するページ（記録されるパスと同じ、エンコード済みのパス → 表示名）。ここにないパスは集計に入れない
+const known = new Map<string, string>();
+const add = (path: string, label: string) => known.set(new URL(path, site).pathname, label);
+add("/", "Home");
+add("/articles/", `${KINDS.articles.label}（一覧）`);
+add("/weekly/", `${KINDS.weekly.label}（一覧）`);
+add("/tags/", "Tags（一覧）");
+add("/stats/", "Stats");
+add("/search/", "Search");
+add("/contact/", "Contact");
+add("/privacy/", "プライバシーポリシー");
+for (const p of posts) add(p.url, p.title);
+for (const g of groupByTag(posts)) add(`/tags/${g.slug}/`, `タグ: ${g.name}`);
+
+const data = await getAnalytics(site.hostname, known);
+
+const fmt = (n: number) => n.toLocaleString("ja-JP");
+const md = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+const fmtTime = (d: Date) =>
+  d.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+// 日別の棒グラフ（SVG）。大きさは viewBox の単位（= 画面の px。狭い画面では横にスクロールする）
+const W = 720, H = 220;
+const M = { top: 12, right: 8, bottom: 26, left: 36 };
+const plotW = W - M.left - M.right;
+const plotH = H - M.top - M.bottom;
+// 目盛りの上限: 最大値以上の、きりのよい数。中間の目盛り（上限の半分）も整数になるものを選ぶ
+const niceMax = (v: number) => {
+  if (v <= 4) return 4;
+  const p = 10 ** Math.floor(Math.log10(v));
+  const steps = p >= 10 ? [2, 3, 4, 5, 6, 8, 10] : [2, 4, 6, 8, 10];
+  return steps.map((m) => m * p).find((x) => x >= v)!;
+};
+const days = data?.days ?? [];
+const yMax = niceMax(Math.max(0, ...days.map((d) => d.views)));
+const band = plotW / Math.max(1, days.length);
+const barW = Math.min(24, band - 4); // 棒は 24px まで。となりの棒との間は空ける
+const y = (v: number) => M.top + plotH - (v / yMax) * plotH;
+const ticks = [0, yMax / 2, yMax];
+const diff = data ? data.last7 - data.prev7 : 0;
+const description = `${profile.name} のサイトの、直近 30 日のアクセス状況。表示数の推移、よく見られたページ、流入元、端末の割合を、毎日 1 回の集計で公開しています。`;
+---
+
+<Base title={`Stats（アクセス状況）— ${profile.name}`} description={description} nav="stats" noindex breadcrumb={[{ name: "Home", path: "/" }, { name: "Stats", path: "/stats/" }]}>
+  <PageHeader title="Stats">
+    <span>このサイトのアクセス状況（直近 30 日・1 日 1 回更新）</span>
+  </PageHeader>
+
+  {data ? (
+    <>
+      <section aria-labelledby="stats-summary">
+        <h2 id="stats-summary">Summary</h2>
+        <div class="stats">
+          <div class="stat">
+            <span class="stat-label">直近 7 日の表示数</span>
+            <span class="stat-value">{fmt(data.last7)}</span>
+            <span class={`stat-delta ${diff > 0 ? "up" : diff < 0 ? "down" : ""}`}>
+              {diff > 0 ? `▲ +${fmt(diff)}` : diff < 0 ? `▼ −${fmt(-diff)}` : "± 0"}（前の 7 日は {fmt(data.prev7)}）
+            </span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">直近 30 日の表示数</span>
+            <span class="stat-value">{fmt(data.last30)}</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">1 日あたり（直近 30 日の平均）</span>
+            <span class="stat-value">{(data.last30 / 30).toFixed(1)}</span>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="stats-daily">
+        <h2 id="stats-daily">Daily views</h2>
+        <div class="chart-wrap">
+          <svg class="chart" viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`直近 30 日の日別の表示数。合計 ${fmt(data.last30)} 回、最も多い日は ${fmt(Math.max(...days.map((d) => d.views)))} 回`}>
+            {ticks.map((t) => (
+              <g>
+                <line class="chart-grid" x1={M.left} x2={W - M.right} y1={y(t)} y2={y(t)} />
+                <text class="chart-label" x={M.left - 8} y={y(t) + 4} text-anchor="end">{fmt(t)}</text>
+              </g>
+            ))}
+            {days.map((d, i) => {
+              const x = M.left + band * i + (band - barW) / 2;
+              const h = d.views > 0 ? Math.max(2, (d.views / yMax) * plotH) : 0;
+              const top = M.top + plotH - h;
+              const r = Math.min(4, h / 2);
+              return (
+                <g class="chart-col" data-tip={`${md(d.date)}: ${fmt(d.views)} 回`}>
+                  {/* 棒より広い当たり判定（その日の帯ぜんたい） */}
+                  <rect class="chart-hit" x={M.left + band * i} y={M.top} width={band} height={plotH} />
+                  {/* 上（値の側）だけ丸め、下（基準線の側）は四角: 丸い棒の下半分に四角を重ねる */}
+                  {h > 0 && <rect class="chart-bar" x={x} y={top} width={barW} height={h} rx={r} />}
+                  {h > r && <rect class="chart-bar" x={x} y={top + r} width={barW} height={h - r} />}
+                  {(i % 7 === 1 || i === days.length - 1) && (
+                    <text class="chart-label" x={x + barW / 2} y={H - 8} text-anchor="middle">{md(d.date)}</text>
+                  )}
+                </g>
+              );
+            })}
+            <line class="chart-axis" x1={M.left} x2={W - M.right} y1={M.top + plotH} y2={M.top + plotH} />
+          </svg>
+        </div>
+        <details class="chart-table">
+          <summary>表で見る</summary>
+          <table>
+            <thead><tr><th scope="col">日付</th><th scope="col">表示数</th></tr></thead>
+            <tbody>
+              {[...days].reverse().map((d) => <tr><td>{d.date}</td><td>{fmt(d.views)}</td></tr>)}
+            </tbody>
+          </table>
+        </details>
+      </section>
+
+      <section aria-labelledby="stats-pages">
+        <h2 id="stats-pages">Top pages</h2>
+        <RankedBars items={data.pages} empty="この期間の記録はありません。" />
+      </section>
+
+      <section aria-labelledby="stats-referrers">
+        <h2 id="stats-referrers">Referrers</h2>
+        <p class="stats-note">ほかのサイトやアプリから来た表示だけを数えています（サイト内の移動と、URL を直接開いた表示は含みません）。</p>
+        <RankedBars items={data.referrers} empty="この期間に、ほかのサイトからの流入は記録されていません。" />
+      </section>
+
+      <section aria-labelledby="stats-devices">
+        <h2 id="stats-devices">Devices</h2>
+        <RankedBars items={data.devices} share empty="この期間の記録はありません。" />
+      </section>
+
+      <section aria-labelledby="stats-about">
+        <h2 id="stats-about">About</h2>
+        <ul class="stats-about">
+          <li>集計した日時: <time datetime={data.generatedAt.toISOString()}>{fmtTime(data.generatedAt)}</time>（日本時間）。毎朝の定期ビルドで更新します</li>
+          <li>数値は目安です。JavaScript を実行しないアクセスと bot は含まず、運営者自身のアクセスは含みます</li>
+          <li>記録しているのは、表示したページ・流入元のホスト名・端末の種類などで、IP アドレスや Cookie は保存していません。件数の少ない流入元は「その他」にまとめています（<a href="/privacy/">プライバシーポリシー</a>）</li>
+          <li>仕組み: ブラウザ → Cloudflare Workers → Workers Analytics Engine に記録し、ビルド時に SQL で集計して、この静的なページに埋め込んでいます</li>
+        </ul>
+      </section>
+    </>
+  ) : (
+    <section>
+      <p class="empty">集計を取得できませんでした。次の定期ビルド（毎朝）で更新されます。</p>
+    </section>
+  )}
+</Base>
+
+{data && (
+  <script>
+    import "../client/stats";
+  </script>
+)}
