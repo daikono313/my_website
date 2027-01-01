@@ -9,7 +9,8 @@
     "deploy": "astro build && wrangler deploy",
     "prepare": "git config core.hooksPath .githooks || true",
     "security:scan": "bash scripts/security-scan.sh",
-    "pv": "bash scripts/analytics/query.sh"
+    "pv": "bash scripts/analytics/query.sh",
+    "pv:report": "bash scripts/analytics/report.sh"
   },
   "dependencies": {
     "astro": "7.4.12"

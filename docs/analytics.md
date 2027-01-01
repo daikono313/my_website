@@ -55,4 +55,10 @@ npm run pv -- scripts/analytics/queries/referrers.sql   # 流入元（30日）
 npm run pv -- "SELECT country, SUM(weight) AS views FROM pageviews GROUP BY country ORDER BY views DESC"
 ```
 元の表（`my_website_pageviews`、列は `blob1` など）もそのまま指定できる。
+
+### 直近 7 日の要約
+```bash
+npm run pv:report   # Markdown で出力（scripts/analytics/report.sh）
+```
+bot を除いた表示数（前の 7 日との差）、日別、よく見られたページ（上位 10）、流入元、端末をまとめる。パスと流入元は誰でも `/api/pv` に送れる値なので、表ではコードとして表示し、Markdown として解釈されないようにしている。
 SQL の文法: https://developers.cloudflare.com/analytics/analytics-engine/sql-reference/

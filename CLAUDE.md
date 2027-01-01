@@ -26,7 +26,7 @@ Astro の静的サイトを Cloudflare Workers（Worker 名 `de`）で配信し�
 | `/api/contact` | `src/worker.ts` | フォームの受付。Origin 確認 → 入力検証 → Turnstile 検証 → Google Apps Script に転送（Apps Script が Gmail で送る） |
 | `/articles/` `/articles/<slug>/` | `src/pages/articles/` | 手書きの技術記事の一覧と詳細 |
 | `/weekly/` `/weekly/<weekStart>/` | `src/pages/weekly/` | Weekly Tech Note の一覧と詳細（注目ポイント・節へのリンク・前後の週へのリンク・AI 生成の注記）。本文は 今週のアクション → トレンド → 技術ウォッチ → OSS リリース → リリースノート（製品別）→ AI × データ → Pickup 記事 → 関連書籍（広告）|
-| `/api/pv` | `src/worker.ts` + `src/client/pv.ts` | ページ表示の記録（本番のみ）→ Workers Analytics Engine。SQL での分析方法は docs/analytics.md |
+| `/api/pv` | `src/worker.ts` + `src/client/pv.ts` | ページ表示の記録（本番のみ）→ Workers Analytics Engine。SQL での分析方法は docs/analytics.md（`npm run pv -- "<SQL>"`。直近 7 日の要約は `npm run pv:report`） |
 | `/search/` | `src/pages/search.astro` + `src/client/search.ts` | キーワード・種類・タグによる検索。`?q=` `?kind=` `?tag=` で条件を共有できる |
 | `/tags/` `/tags/<slug>/` | `src/pages/tags/` + `src/lib/tags.ts` | タグ別の一覧（静的なページなので検索エンジンに載る）。記事と Weekly を分けて並べる。投稿が 1 件だけのタグは noindex で、サイトマップにも載せない。表記ゆれ（Airflow と Apache Airflow など）は `tags.ts` の `ALIASES` で 1 つにまとめる |
 | `/search-index.json` | `src/pages/search-index.json.ts` | 検索インデックス（ビルド時に生成） |
