@@ -1,0 +1,52 @@
+---
+import Base from "../../layouts/Base.astro";
+import PageHeader from "../../components/PageHeader.astro";
+import PostList from "../../components/PostList.astro";
+import { profile } from "../../data/profile";
+import { getAllPosts, KINDS } from "../../lib/posts";
+import { groupByTag, isIndexableTag, type TagGroup } from "../../lib/tags";
+import { collectionLd } from "../../lib/seo";
+
+// タグ別の一覧ページ。検索ページ（/search/?tag=）と違って静的なページなので、検索エンジンに載る
+export async function getStaticPaths() {
+  return groupByTag(await getAllPosts()).map((group) => ({ params: { tag: group.slug }, props: { group } }));
+}
+
+const { group } = Astro.props as { group: TagGroup };
+const articles = group.posts.filter((p) => p.kind === "articles");
+const weeklies = group.posts.filter((p) => p.kind === "weekly");
+const counts = [articles.length && `技術記事 ${articles.length} 本`, weeklies.length && `Weekly Tech Note ${weeklies.length} 号`].filter(Boolean).join("と ");
+const description = `${group.name} を扱った${counts}の一覧。${profile.name}（${profile.titleJa}）が書いた記事と、毎週の動きをまとめたレポートを新しい順に並べています。`;
+const path = `/tags/${group.slug}/`;
+const ld = collectionLd(Astro.site!, {
+  url: new URL(path, Astro.site),
+  name: `${group.name}｜${profile.name}`,
+  description,
+  items: group.posts.map((p) => ({ url: p.url, name: p.title })),
+});
+---
+
+<Base
+  title={`${group.name} の記事と Weekly Tech Note — ${profile.name}`}
+  description={description}
+  noindex={!isIndexableTag(group)}
+  structuredData={[ld]}
+  breadcrumb={[{ name: "Home", path: "/" }, { name: "Tags", path: "/tags/" }, { name: group.name, path }]}
+>
+  <PageHeader title={group.name}>
+    <span>{counts}</span>
+  </PageHeader>
+  {articles.length > 0 && (
+    <section aria-labelledby="tag-articles">
+      <h2 id="tag-articles">{KINDS.articles.label}</h2>
+      <PostList posts={articles} empty="" />
+    </section>
+  )}
+  {weeklies.length > 0 && (
+    <section aria-labelledby="tag-weekly">
+      <h2 id="tag-weekly">{KINDS.weekly.label}</h2>
+      <PostList posts={weeklies} empty="" />
+    </section>
+  )}
+  <p class="more"><a href="/tags/">すべてのタグを見る →</a></p>
+</Base>

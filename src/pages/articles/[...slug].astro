@@ -7,6 +7,7 @@ import PostCards from "../../components/PostCards.astro";
 import { getArticles, getPosts, fmtDate, type ArticleEntry } from "../../lib/posts";
 import { articleLd, faqLd } from "../../lib/seo";
 import { ogPath } from "../../lib/og-path";
+import { relatedByTags } from "../../lib/tags";
 import { render } from "astro:content";
 
 export async function getStaticPaths() {
@@ -28,6 +29,8 @@ const shared = (tags: string[]) => tags.filter((t) => d.tags.includes(t)).length
 const related = [...others]
   .sort((a, b) => shared(b.tags) - shared(a.tags) || b.date.getTime() - a.date.getTime())
   .slice(0, 3);
+// 関連する Weekly Tech Note: タグが重なる号を、重なりの多い順・新しい順に 3 件。重なる号がなければ出さない
+const relatedWeeklies = relatedByTags(d.tags, await getPosts("weekly"));
 
 const structuredData: object[] = [
   articleLd(Astro.site!, {
@@ -106,6 +109,12 @@ if (d.faq?.length) structuredData.push(faqLd(d.faq));
     <section class="related" aria-labelledby="related-title">
       <h2 id="related-title">関連する記事</h2>
       <PostCards posts={related} total={related.length} moreHref="/articles/" empty="" />
+    </section>
+  )}
+  {relatedWeeklies.length > 0 && (
+    <section class="related" aria-labelledby="related-weekly-title">
+      <h2 id="related-weekly-title">関連する Weekly Tech Note</h2>
+      <PostCards posts={relatedWeeklies} total={relatedWeeklies.length} moreHref="/weekly/" empty="" />
     </section>
   )}
 </Base>
